@@ -19,7 +19,7 @@ const areaFixture=async()=>{let active="S!A1:H51",writes=0;const ranges={"S!A1:H
 (async()=>{const x=await areaFixture();const keep=await H.analyze(x.c);assert.equal(keep.areaMode,'keep');assert.ok(!keep.p.changes.some(z=>z.id==='area'));const manual=await H.analyze(x.c,'A1:P51','balanced','auto','manual');assert.equal(manual.a.width,850);assert.equal(manual.baseline.width,450);assert.equal(x.writes,0);await assert.rejects(()=>H.apply(x.c,manual,['zoom']));await H.apply(x.c,manual,['area']);assert.equal(x.active,'S!A1:P51');await H.restore(x.c,async()=>true);assert.equal(x.active,'S!A1:H51');const auto=await H.analyze(x.c,null,'balanced','auto','auto');await H.apply(x.c,auto,['area']);assert.equal(x.active,'S!A1:V55');await H.restore(x.c,async()=>true);assert.equal(x.active,'S!A1:H51');x.clear();assert.equal((await H.analyze(x.c)).areaMode,'auto');})().catch(e=>{console.error(e);process.exitCode=1});
 
 function testNavigation(source){
- const ids=['home','gps-view','print-view','setup-view','autofit-view'];
+ const ids=['home','gps-view','smart-view','print-view','setup-view','autofit-view'];
  const elements=Object.fromEntries(ids.map(id=>[id,{hidden:true}]));
  let scrolls=0,statuses=0;
  const document={getElementById:id=>elements[id]},window={scrollTo(x,y){if(x!==0||y!==0)throw Error('bad scroll');scrolls++;}};
@@ -27,14 +27,16 @@ function testNavigation(source){
  const harness=new Function('document','window','status', 'let HOST=null,busy=false;const setStatus=status;'+navSource+';return {nav,host:v=>HOST=v,busy:v=>busy=v};')(document,window,()=>statuses++);
  const visible=()=>ids.filter(id=>!elements[id].hidden).join(',');
  let checks=0;const check=v=>{if(!v)throw Error('navigation check '+checks);checks++;};
- harness.host('Excel');for(const view of ['home','gps','print','setup']){harness.nav(view);check(visible()===(view==='home'?'home':view+'-view'));}
+ harness.host('Excel');for(const view of ['home','gps','smart','print','setup']){harness.nav(view);check(visible()===(view==='home'?'home':view+'-view'));}
  harness.nav('autofit');check(visible()==='setup-view');
  harness.host('Word');harness.nav('home');check(visible()==='home');harness.nav('setup');check(visible()==='setup-view');harness.nav('autofit');check(visible()==='autofit-view');harness.nav('gps');harness.nav('print');check(visible()==='autofit-view');
- harness.busy(true);harness.nav('home');check(visible()==='autofit-view');harness.busy(false);harness.nav('bogus');check(visible()==='autofit-view');check(scrolls===7&&statuses===7);
+ harness.busy(true);harness.nav('home');check(visible()==='autofit-view');harness.busy(false);harness.nav('bogus');check(visible()==='autofit-view');check(scrolls===8&&statuses===8);
  return checks;
 }
-assert.equal(testNavigation(read('taskpane.js')),12);
+assert.equal(testNavigation(read('taskpane.js')),13);
 assert.ok(read('taskpane.html').includes('id="setup-view"'));assert.ok(read('taskpane.html').includes('id="autofit-view"'));
 
 assert.equal(H.joinAddress(' a1 ','p51'),'A1:P51');assert.equal(H.joinAddress('$A$1','A1'),'A1');assert.deepEqual(H.splitAddress("'Sheet ! 1'!$A$1:$P$51"),{from:'A1',to:'P51'});assert.deepEqual(H.splitAddress('S!D4'),{from:'D4',to:'D4'});for(const [a,b] of [['A1',''],['A1:P2','P51'],['D5','A1'],['XFE1','XFE2'],['A1','A1048577']])assert.throws(()=>H.joinAddress(a,b));
 (async()=>{const S=new Function(read('print-helper.js')+'\nreturn PrintHelper;')();const x=await areaFixture(),wb=x.c.workbook,ws=wb.worksheets.getActiveWorksheet();let selection='A1:P51';wb.getSelectedRange=()=>ws.getRange(selection);const p=await S.analyze(x.c,null,'balanced','auto','selection');assert.equal(p.a.address,'S!A1:P51');assert.equal(x.writes,0);selection='A1:V55';await assert.rejects(()=>S.apply(x.c,p,['area']));assert.equal(x.writes,0);selection='A1:P51';await S.apply(x.c,p,['area']);assert.equal(x.active,'S!A1:P51');await S.restore(x.c,async()=>true);assert.equal(x.active,'S!A1:H51');})().catch(e=>{console.error(e);process.exitCode=1});
+
+const SF=new Function(read('smart-fit.js')+'\nreturn SmartFit;')();assert.deepEqual([100,90,80,70,60].map(SF.padding),[.03,.05,.08,.10,.12]);assert.ok(SF.padded(100,70,true)>SF.padded(100,100,true));assert.equal(SF.padded(100,70,false),100);assert.equal(SF.candidateWidth(120,50,80,true,true),120);assert.ok(SF.candidateWidth(120,50,80,true,false)<120);assert.ok(SF.candidateWidth(40,100,80,true,false)>100);assert.equal(SF.candidateWidth(40,NaN,80,true,false),40);
