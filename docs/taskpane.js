@@ -32,10 +32,10 @@ let analysis=null;
 function requirePrint(){if(!supports('ExcelApi','1.9'))throw Error('Cần ExcelApi 1.9.');}
 function selectedChanges(){return [...document.querySelectorAll('#print-changes input:checked')].map(x=>x.value);}
 function showValue(k,v){if(v===null)return 'Chưa đặt';if(k==='margins')return v.map(x=>(x*2.54/72).toFixed(2)).join(' / ')+' cm';if(k==='zoom')return v.scale?v.scale+'%':v.horizontalFitToPages+' ngang / '+(v.verticalFitToPages||'tự do')+' dọc';if(k==='orientation')return v==='Landscape'?'Ngang':'Dọc';if(typeof v==='boolean')return v?'Bật':'Tắt';return String(v);}
-function refreshEstimate(){if(!analysis)return;const o=PrintHelper.target(analysis.a,analysis.p,selectedChanges()),e=PrintHelper.estimate(analysis.a,o);$('#print-estimate').textContent=e?'Dự kiến '+e.scale+'%, '+e.wide+' trang ngang, '+e.tall+' trang dọc.'+(e.scale<65?' Cảnh báo chữ nhỏ: cân nhắc thu gọn cột thủ công hoặc chia trang ngang.':''):'Không đủ dữ liệu ước tính.';}
+function refreshEstimate(){if(!analysis)return;const o=PrintHelper.target(analysis.a,analysis.p,selectedChanges()),e=PrintHelper.estimate(analysis.a,o);$('#print-estimate').textContent=e?'Dự kiến '+e.scale+'%, '+e.wide+' trang ngang, '+e.tall+' trang dọc.'+(e.scale<65?' Cảnh báo chữ nhỏ: cân nhắc thu gọn cột thủ công hoặc chia trang ngang.':''):'Không đủ dữ liệu ước tính với tỷ lệ hiện tại; tỷ lệ A4 đề xuất chỉ để tham khảo.';}
 function renderPlan(){
  const {a,p}=analysis;
- $('#print-summary').textContent=a.name+' · '+a.address+' · '+a.columns+' cột, '+a.rows+' dòng. A4 dọc '+p.rec.portrait.estimate.scale+'%, ngang '+p.rec.landscape.estimate.scale+'% (lề thường).';
+ $('#print-summary').textContent=a.name+' · '+a.address+' · '+a.columns+' cột, '+a.rows+' dòng. A4 dọc '+p.rec.portrait.estimate.scale+'%, ngang '+p.rec.landscape.estimate.scale+'% (lề thường).'+(a.zoom===null?' Không đọc được tỷ lệ hiện tại: giữ nguyên co giãn để bảo đảm khả năng khôi phục. Có thể đặt co giãn bằng thiết lập thủ công.':'');
  const root=$('#print-changes');root.replaceChildren();
  for(const x of p.changes){const label=document.createElement('label'),cb=document.createElement('input'),span=document.createElement('span');label.className='check';cb.type='checkbox';cb.value=x.id;cb.checked=true;span.textContent=x.label+': '+showValue(x.id,x.old)+' → '+showValue(x.id,x.next);cb.addEventListener('change',refreshEstimate);label.append(cb,span);root.append(label);}
  $('#print-proposal').hidden=false;refreshEstimate();

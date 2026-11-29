@@ -7,7 +7,7 @@ function estimate(a,o){
  const size=dims[o.paperSize];if(!size||!['Portrait','Landscape'].includes(o.orientation))return null;
  const l=o.orientation==='Landscape',w=size[l?1:0]*cm-o.margins[2]-o.margins[3],h=size[l?0:1]*cm-o.margins[0]-o.margins[1];
  if(!(w>0&&h>0&&a.width>0&&a.height>0))return null;
- const z=o.zoom,s=z.scale>=10?z.scale/100:Math.min(1,z.horizontalFitToPages>0?w*z.horizontalFitToPages/a.width:Infinity,z.verticalFitToPages>0?h*z.verticalFitToPages/a.height:Infinity);
+ const z=o.zoom;if(!z)return null;const s=z.scale>=10?z.scale/100:Math.min(1,z.horizontalFitToPages>0?w*z.horizontalFitToPages/a.width:Infinity,z.verticalFitToPages>0?h*z.verticalFitToPages/a.height:Infinity);
  if(!Number.isFinite(s)||s<=0)return null;
  return {scale:Math.floor(s*100),wide:Math.ceil(a.width*s/w-1e-9),tall:Math.ceil(a.height*s/h-1e-9)};
 }
@@ -22,10 +22,18 @@ function recommend(a){
 function plan(a){
  const rec=recommend(a),b=rec.best;
  const pairs=[['paperSize','Khổ giấy','A4'],['orientation','Hướng giấy',b.orientation],['margins','Lề trên/dưới/trái/phải',b.margins],['area','Vùng in',a.area||a.address],['zoom','Co giãn',fit],['centerHorizontally','Căn giữa ngang',true]];
- return {rec,changes:pairs.filter(([k,_,v])=>JSON.stringify(a[k])!==JSON.stringify(v)).map(([id,label,next])=>({id,label,old:a[id],next}))};
+ return {rec,changes:pairs.filter(([k,_,v])=>(k!=='zoom'||a.zoom!==null)&&JSON.stringify(a[k])!==JSON.stringify(v)).map(([id,label,next])=>({id,label,old:a[id],next}))};
 }
 function target(a,p,ids){const o={...a};for(const x of p.changes)if(ids.includes(x.id))o[x.id]=x.next;return o;}
-function zoom(z){if(Number.isFinite(z?.scale)&&z.scale>=10)return {scale:z.scale};if(Number.isFinite(z?.horizontalFitToPages)&&Number.isFinite(z?.verticalFitToPages))return {horizontalFitToPages:z.horizontalFitToPages,verticalFitToPages:z.verticalFitToPages};throw Error('Không đọc được tỷ lệ in hiện tại.');}
+function zoom(z){
+ if(typeof z==='string'){try{z=JSON.parse(z);}catch(_){return null;}}
+ if(!z||typeof z!=='object')return null;
+ const num=v=>typeof v==='number'&&Number.isFinite(v)?v:typeof v==='string'&&v.trim()!==''&&Number.isFinite(Number(v))?Number(v):null;
+ const s=num(z.scale),h=num(z.horizontalFitToPages),v=num(z.verticalFitToPages);
+ if(s!==null&&s>=10&&s<=400)return {scale:s};
+ if((h!==null&&h>0||v!==null&&v>0)&&(h===null||Number.isInteger(h)&&h>=0)&&(v===null||Number.isInteger(v)&&v>=0))return {horizontalFitToPages:h??0,verticalFitToPages:v??0};
+ return null;
+}
 async function read(c){
  const ws=c.workbook.worksheets.getActiveWorksheet(),p=ws.pageLayout;ws.load('id,name');p.load('paperSize,orientation,topMargin,bottomMargin,leftMargin,rightMargin,zoom,centerHorizontally,centerVertically');
  const pa=p.getPrintAreaOrNullObject();pa.load('address,areaCount');await c.sync();let area=null,range;
@@ -60,5 +68,5 @@ async function restore(c,confirm){
  if(!same(check,s.before))throw Error('Đã gửi lệnh khôi phục nhưng kết quả chưa khớp hoàn toàn. Kiểm tra Ctrl+P.');
  undo=null;return 'Đã khôi phục thiết lập in.';
 }
-return {estimate,recommend,plan,target,analyze,apply,restore,describe};
+return {estimate,recommend,plan,target,analyze,apply,restore,describe,zoom};
 })();
