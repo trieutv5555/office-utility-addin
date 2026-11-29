@@ -1,4 +1,4 @@
-# Office Utility Add-in 2.1.7
+# Office Utility Add-in 2.1.8
 
 Hai tiện ích: kiểm tra hành trình GPS (Excel) và tối ưu trang in cơ bản (Excel, Word).
 
@@ -21,3 +21,5 @@ Ba mục tiêu tối ưu (bảo toàn, cân đối, tiết kiệm); chọn trự
 Cập nhật: phiên bản trong HTML và version.json phải trùng, tăng query asset mỗi lần phát hành. Add-in kiểm tra bản mới khi mở và mỗi 2 phút khi hiển thị. Bấm Tải bản mới hoặc Tải lại để mở URL mới, không xóa cache Office. Bản trước 2.1.6 cần tải lại/xóa cache một lần để nhận cơ chế này. Không tự tải lại khi thao tác đang chạy.
 
 Fix Print Layout luôn hiển thị lựa chọn vùng in: giữ nguyên (mặc định nếu đã đặt), tự động theo dữ liệu hoặc nhập địa chỉ. Phân tích lại trước khi xác nhận; có thể khôi phục vùng cũ trong phiên.
+
+Giao diện tách riêng: Excel có GPS, Tối ưu trang in, Thiết lập trang in; Word có Thiết lập trang in và AutoFit bảng. Chuyển mục cuộn lên đầu, không đổi thuật toán hoặc cấu hình đã lưu.

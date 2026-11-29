@@ -17,3 +17,21 @@ const Up=new Function(read('update.js')+'\nreturn UpdateHelper;')();assert.ok(Up
 // Existing print areas remain editable; exercise actual analyze/apply/restore against a mock Office host.
 const areaFixture=async()=>{let active="S!A1:H51",writes=0;const ranges={"S!A1:H51":{width:450,height:800,columnCount:8,rowCount:51},"S!A1:P51":{width:850,height:800,columnCount:16,rowCount:51},"S!A1:V55":{width:1100,height:900,columnCount:22,rowCount:55}};function range(address){return {address,...ranges[address],load(){},getColumn(){return {columnHidden:false,load(){}}}}}const layout={paperSize:'A4',orientation:'Landscape',topMargin:30,bottomMargin:30,leftMargin:25,rightMargin:25,zoom:{scale:94},centerHorizontally:false,centerVertically:false,load(){},getPrintAreaOrNullObject(){return active?{address:active,areaCount:1,isNullObject:false,load(){},areas:{items:[range(active)],load(){}}}:{isNullObject:true,load(){}}},setPrintArea(v){active=v||null;writes++}};const ws={id:'s',name:'S',load(){},pageLayout:layout,getUsedRangeOrNullObject(){return range('S!A1:V55')},getRange(v){return range('S!'+v)}};const c={workbook:{worksheets:{getActiveWorksheet(){return ws}}},sync:async()=>{}};return {c,get active(){return active},get writes(){return writes},clear(){active=null}}};
 (async()=>{const x=await areaFixture();const keep=await H.analyze(x.c);assert.equal(keep.areaMode,'keep');assert.ok(!keep.p.changes.some(z=>z.id==='area'));const manual=await H.analyze(x.c,'A1:P51','balanced','auto','manual');assert.equal(manual.a.width,850);assert.equal(manual.baseline.width,450);assert.equal(x.writes,0);await assert.rejects(()=>H.apply(x.c,manual,['zoom']));await H.apply(x.c,manual,['area']);assert.equal(x.active,'S!A1:P51');await H.restore(x.c,async()=>true);assert.equal(x.active,'S!A1:H51');const auto=await H.analyze(x.c,null,'balanced','auto','auto');await H.apply(x.c,auto,['area']);assert.equal(x.active,'S!A1:V55');await H.restore(x.c,async()=>true);assert.equal(x.active,'S!A1:H51');x.clear();assert.equal((await H.analyze(x.c)).areaMode,'auto');})().catch(e=>{console.error(e);process.exitCode=1});
+
+function testNavigation(source){
+ const ids=['home','gps-view','print-view','setup-view','autofit-view'];
+ const elements=Object.fromEntries(ids.map(id=>[id,{hidden:true}]));
+ let scrolls=0,statuses=0;
+ const document={getElementById:id=>elements[id]},window={scrollTo(x,y){if(x!==0||y!==0)throw Error('bad scroll');scrolls++;}};
+ const navSource=source.slice(source.indexOf('function nav(view)'),source.indexOf('const ACTIONS='));
+ const harness=new Function('document','window','status', 'let HOST=null,busy=false;const setStatus=status;'+navSource+';return {nav,host:v=>HOST=v,busy:v=>busy=v};')(document,window,()=>statuses++);
+ const visible=()=>ids.filter(id=>!elements[id].hidden).join(',');
+ let checks=0;const check=v=>{if(!v)throw Error('navigation check '+checks);checks++;};
+ harness.host('Excel');for(const view of ['home','gps','print','setup']){harness.nav(view);check(visible()===(view==='home'?'home':view+'-view'));}
+ harness.nav('autofit');check(visible()==='setup-view');
+ harness.host('Word');harness.nav('home');check(visible()==='home');harness.nav('setup');check(visible()==='setup-view');harness.nav('autofit');check(visible()==='autofit-view');harness.nav('gps');harness.nav('print');check(visible()==='autofit-view');
+ harness.busy(true);harness.nav('home');check(visible()==='autofit-view');harness.busy(false);harness.nav('bogus');check(visible()==='autofit-view');check(scrolls===7&&statuses===7);
+ return checks;
+}
+assert.equal(testNavigation(read('taskpane.js')),12);
+assert.ok(read('taskpane.html').includes('id="setup-view"'));assert.ok(read('taskpane.html').includes('id="autofit-view"'));
