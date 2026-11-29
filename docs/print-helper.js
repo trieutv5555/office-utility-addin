@@ -44,9 +44,9 @@ function recommend(a){
  }
  return {portrait,landscape,best,current};
 }
-function plan(a){
+function plan(a,requested=null){
  const rec=recommend(a),b=rec.best;
- const pairs=[['paperSize','Khổ giấy','A4'],['orientation','Hướng giấy',b.orientation],['margins','Lề trên/dưới/trái/phải',b.margins],['area','Vùng in',a.area||a.address],['zoom','Co giãn',b.zoom],['centerHorizontally','Căn giữa ngang',true]];
+ const pairs=[['paperSize','Khổ giấy','A4'],['orientation','Hướng giấy',b.orientation],['margins','Lề trên/dưới/trái/phải',b.margins],['area','Vùng in',a.area||requested||a.address],['zoom','Co giãn',b.zoom],['centerHorizontally','Căn giữa ngang',true]];
  return {rec,changes:pairs.filter(([k,_,v])=>(k!=='zoom'||a.zoom!==null)&&JSON.stringify(a[k])!==JSON.stringify(v)).map(([id,label,next])=>({id,label,old:a[id],next}))};
 }
 function target(a,p,ids){const o={...a};for(const x of p.changes)if(ids.includes(x.id))o[x.id]=x.next;return o;}
@@ -73,14 +73,33 @@ function queue(p,o,ids){
 }
 let undo=null;
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-async function analyze(c){const {a}=await read(c);return {a,p:plan(a)};}
+function normalizeAddress(value){
+ const s=String(value||'').trim().toUpperCase().replace(/\$/g,'');
+ const m=/^([A-Z]{1,3})([1-9]\d{0,6})(?::([A-Z]{1,3})([1-9]\d{0,6}))?$/.exec(s);
+ if(!m)throw Error('Nhập một vùng ô trên sheet hiện tại, ví dụ A1:P50.');
+ const col=x=>[...x].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0);
+ const c1=col(m[1]),c2=col(m[3]||m[1]),r1=Number(m[2]),r2=Number(m[4]||m[2]);
+ if(c1>16384||c2>16384||r1>1048576||r2>1048576||c2<c1||r2<r1)throw Error('Vùng in không hợp lệ hoặc vượt giới hạn Excel.');
+ return s;
+}
+async function analyze(c,manual=null){
+ const {ws,a}=await read(c);
+ if(a.area||manual===null)return {a,p:plan(a),baseline:a,manual:null};
+ const requested=normalizeAddress(manual),range=ws.getRange(requested);
+ range.load('address,width,height,columnCount,rowCount');await c.sync();
+ if(!(range.width>0&&range.height>0))throw Error('Vùng in không có kích thước hiển thị.');
+ const chosen={...a,address:range.address,width:range.width,height:range.height,columns:range.columnCount,rows:range.rowCount};
+ return {a:chosen,p:plan(chosen,range.address),baseline:a,manual:requested};
+}
 async function apply(c,analysis,ids){
- const {ws,a}=await read(c);if(!same(a,analysis.a))throw Error('Sheet hoặc bố cục đã thay đổi. Hãy phân tích lại.');
- const p=plan(a),selected=p.changes.filter(x=>ids.includes(x.id)).map(x=>x.id);if(!selected.length)return 'Không có thay đổi được chọn.';
+ const {ws,a}=await read(c);if(!same(a,analysis.baseline||analysis.a))throw Error('Sheet hoặc bố cục đã thay đổi. Hãy phân tích lại.');
+ const fresh=await analyze(c,analysis.manual??null);if(!same(fresh.a,analysis.a)||!same(fresh.baseline,a))throw Error('Kích thước vùng in đã thay đổi. Hãy phân tích lại.');
+ const p=fresh.p,selected=p.changes.filter(x=>ids.includes(x.id)).map(x=>x.id);
+ if(analysis.manual&&!selected.includes('area'))throw Error('Cần chọn đặt vùng in đã nhập hoặc phân tích lại với vùng tự động.');if(!selected.length)return 'Không có thay đổi được chọn.';
  // Preserve previous settings before attempting writes; no cell formatting changes.
  undo={before:a,ids:selected,after:null};queue(ws.pageLayout,target(a,p,selected),selected);
  try{await c.sync();undo.after=(await read(c)).a;}catch(e){throw Error('Có thể một phần thiết lập đã thay đổi; kiểm tra Ctrl+P. '+e.message);}
- const actual=undo.after,expected=target(a,p,selected),matches=selected.filter(k=>k==='area'?actual.area!==null&&actual.address===a.address:k==='margins'?actual.margins.every((v,i)=>Math.abs(v-expected.margins[i])<0.2):same(actual[k],expected[k])).length;
+ const actual=undo.after,expected=target(a,p,selected),matches=selected.filter(k=>k==='area'?actual.area!==null&&actual.address===fresh.a.address:k==='margins'?actual.margins.every((v,i)=>Math.abs(v-expected.margins[i])<0.2):same(actual[k],expected[k])).length;
  return 'Đã gửi '+selected.length+' nhóm thay đổi; '+matches+' nhóm khớp khi đọc lại. '+describe(actual)+' Kiểm tra Ctrl+P.';
 }
 function describe(a){const e=estimate(a,a);return a.paperSize+' · '+(a.orientation==='Landscape'?'Ngang':'Dọc')+(e?' · tỷ lệ ước tính '+e.scale+'%, '+e.wide+' trang ngang dự kiến.':' · không đủ dữ liệu ước tính.');}
@@ -93,5 +112,5 @@ async function restore(c,confirm){
  if(!same(check,s.before))throw Error('Đã gửi lệnh khôi phục nhưng kết quả chưa khớp hoàn toàn. Kiểm tra Ctrl+P.');
  undo=null;return 'Đã khôi phục thiết lập in.';
 }
-return {estimate,recommend,plan,target,analyze,apply,restore,describe,zoom};
+return {estimate,recommend,plan,target,analyze,apply,restore,describe,zoom,normalizeAddress};
 })();
