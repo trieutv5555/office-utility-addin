@@ -96,6 +96,16 @@ function normalizeAddress(value){
  if(c1>16384||c2>16384||r1>1048576||r2>1048576||c2<c1||r2<r1)throw Error('Vùng in không hợp lệ hoặc vượt giới hạn Excel.');
  return s;
 }
+function joinAddress(from,to){
+ const cell=v=>String(v??'').trim().toUpperCase().replace(/\$/g,'');
+ const a=cell(from),b=cell(to);
+ if(!/^[A-Z]{1,3}[1-9]\d{0,6}$/.test(a)||!/^[A-Z]{1,3}[1-9]\d{0,6}$/.test(b))throw Error('Nhập đủ hai địa chỉ ô, ví dụ A1 và P51.');
+ return normalizeAddress(a===b?a:a+':'+b);
+}
+function splitAddress(address){
+ const s=normalizeAddress(String(address).split('!').pop());
+ const [from,to=from]=s.split(':');return {from,to};
+}
 // Count visible columns using columnHidden, not cell content. Bound Office requests.
 async function visibleCount(c,range,total){
  if(total>512)return null;
@@ -120,17 +130,19 @@ async function mergeWarnings(c,range){
 async function analyze(c,manual=null,mode='balanced',profile='auto',areaMode=null){
  const {ws,a,range}=await read(c);
  areaMode=areaMode||(manual!==null?'manual':a.area?'keep':'auto');
- if(!['keep','auto','manual'].includes(areaMode)||areaMode==='keep'&&!a.area)throw Error('Chế độ vùng in không hợp lệ.');
+ if(!['keep','auto','manual','selection'].includes(areaMode)||areaMode==='keep'&&!a.area)throw Error('Chế độ vùng in không hợp lệ.');
  let chosen=a,selected=range,requested=null;
- if(areaMode==='manual'||(areaMode==='auto'&&a.area)){
+ if(areaMode==='manual'||areaMode==='selection'||(areaMode==='auto'&&a.area)){
    if(areaMode==='manual'){requested=normalizeAddress(manual);selected=ws.getRange(requested);}
+   else if(areaMode==='selection'){try{selected=c.workbook.getSelectedRange();}catch(_){throw Error('Hãy chọn một vùng hình chữ nhật liên tục trên sheet.');}}
    else selected=ws.getUsedRangeOrNullObject(true);
-   selected.load('address,width,height,columnCount,rowCount');await c.sync();
+   selected.load('address,width,height,columnCount,rowCount');try{await c.sync();}catch(e){if(areaMode==='selection')throw Error('Không đọc được vùng đang chọn. Hãy chọn một vùng hình chữ nhật liên tục.');throw e;}
+   if(areaMode==='selection')splitAddress(selected.address);
    if(selected.isNullObject||!(selected.width>0&&selected.height>0))throw Error('Vùng in không có kích thước hiển thị.');
    chosen={...a,address:selected.address,width:selected.width,height:selected.height,columns:selected.columnCount,rows:selected.rowCount};
  }
  chosen={...chosen,visibleColumns:await visibleCount(c,selected,chosen.columns)};
- const warnings=areaMode==='manual'?await mergeWarnings(c,selected):[];
+ const warnings=['manual','selection'].includes(areaMode)?await mergeWarnings(c,selected):[];
  const proposedArea=areaMode==='keep'||(a.area&&chosen.address===a.address)?null:chosen.address;
  return {a:chosen,p:plan(chosen,proposedArea,mode,profile),baseline:a,manual:requested,warnings,mode,profile,areaMode,proposedArea};
 }
@@ -155,5 +167,5 @@ async function restore(c,confirm){
  if(!same(check,s.before))throw Error('Đã gửi lệnh khôi phục nhưng kết quả chưa khớp hoàn toàn. Kiểm tra Ctrl+P.');
  undo=null;return 'Đã khôi phục thiết lập in.';
 }
-return {estimate,recommend,plan,target,analyze,apply,restore,describe,zoom,normalizeAddress,cutsMerge};
+return {estimate,recommend,plan,target,analyze,apply,restore,describe,zoom,normalizeAddress,joinAddress,splitAddress,cutsMerge};
 })();

@@ -35,3 +35,6 @@ function testNavigation(source){
 }
 assert.equal(testNavigation(read('taskpane.js')),12);
 assert.ok(read('taskpane.html').includes('id="setup-view"'));assert.ok(read('taskpane.html').includes('id="autofit-view"'));
+
+assert.equal(H.joinAddress(' a1 ','p51'),'A1:P51');assert.equal(H.joinAddress('$A$1','A1'),'A1');assert.deepEqual(H.splitAddress("'Sheet ! 1'!$A$1:$P$51"),{from:'A1',to:'P51'});assert.deepEqual(H.splitAddress('S!D4'),{from:'D4',to:'D4'});for(const [a,b] of [['A1',''],['A1:P2','P51'],['D5','A1'],['XFE1','XFE2'],['A1','A1048577']])assert.throws(()=>H.joinAddress(a,b));
+(async()=>{const S=new Function(read('print-helper.js')+'\nreturn PrintHelper;')();const x=await areaFixture(),wb=x.c.workbook,ws=wb.worksheets.getActiveWorksheet();let selection='A1:P51';wb.getSelectedRange=()=>ws.getRange(selection);const p=await S.analyze(x.c,null,'balanced','auto','selection');assert.equal(p.a.address,'S!A1:P51');assert.equal(x.writes,0);selection='A1:V55';await assert.rejects(()=>S.apply(x.c,p,['area']));assert.equal(x.writes,0);selection='A1:P51';await S.apply(x.c,p,['area']);assert.equal(x.active,'S!A1:P51');await S.restore(x.c,async()=>true);assert.equal(x.active,'S!A1:H51');})().catch(e=>{console.error(e);process.exitCode=1});
