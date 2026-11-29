@@ -1,4 +1,4 @@
-# Office Utility Add-in 2.1.3
+# Office Utility Add-in 2.1.4
 
 Hai tiện ích: kiểm tra hành trình GPS (Excel) và tối ưu trang in cơ bản (Excel, Word).
 
@@ -13,3 +13,5 @@ Nếu Office không trả về tỷ lệ in hợp lệ, giữ nguyên tỷ lệ 
 Excel: so sánh lề hiện tại, 1 cm, 1,27 cm, 1,5 cm và lề thông thường; ưu tiên giữ bố cục tốt. Không tự đề xuất lề mới dưới 1 cm. Kiểm tra giới hạn máy in bằng Ctrl+P.
 
 Khi chưa đặt vùng in, Fix Print Layout cho phép nhập địa chỉ A1 hoặc dùng vùng dữ liệu tự động, phân tích lại trước khi xác nhận.
+
+Ưu tiên ít trang khi tỷ lệ tương đương; tính số cột hiển thị (tối đa 512 cột), cảnh báo ô gộp bị cắt nếu API hỗ trợ.
