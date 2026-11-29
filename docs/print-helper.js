@@ -60,7 +60,7 @@ function recommend(a,mode='balanced',profile='auto'){
 }
 function plan(a,requested=null,mode='balanced',profile='auto'){
  const rec=recommend(a,mode,profile),b=rec.best;
- const pairs=[['paperSize','Khổ giấy','A4'],['orientation','Hướng giấy',b.orientation],['margins','Lề trên/dưới/trái/phải',b.margins],['area','Vùng in',a.area||requested||a.address],['zoom','Co giãn',b.zoom],['centerHorizontally','Căn giữa ngang',true]];
+ const pairs=[['paperSize','Khổ giấy','A4'],['orientation','Hướng giấy',b.orientation],['margins','Lề trên/dưới/trái/phải',b.margins],['area','Vùng in',requested||a.area||a.address],['zoom','Co giãn',b.zoom],['centerHorizontally','Căn giữa ngang',true]];
  return {rec,changes:pairs.filter(([k,_,v])=>(k!=='zoom'||a.zoom!==null)&&(k!=='margins'||v.some((x,i)=>Math.abs(x-a.margins[i])>=0.2))&&JSON.stringify(a[k])!==JSON.stringify(v)).map(([id,label,next])=>({id,label,old:a[id],next}))};
 }
 function target(a,p,ids){const o={...a};for(const x of p.changes)if(ids.includes(x.id))o[x.id]=x.next;return o;}
@@ -117,24 +117,28 @@ async function mergeWarnings(c,range){
    return areas.items.filter(x=>cutsMerge(bounds(range),bounds(x))).map(x=>x.address).sort();
  }catch(_){return null;}
 }
-async function analyze(c,manual=null,mode='balanced',profile='auto'){
+async function analyze(c,manual=null,mode='balanced',profile='auto',areaMode=null){
  const {ws,a,range}=await read(c);
+ areaMode=areaMode||(manual!==null?'manual':a.area?'keep':'auto');
+ if(!['keep','auto','manual'].includes(areaMode)||areaMode==='keep'&&!a.area)throw Error('Chế độ vùng in không hợp lệ.');
  let chosen=a,selected=range,requested=null;
- if(!a.area&&manual!==null){
-   requested=normalizeAddress(manual);selected=ws.getRange(requested);
+ if(areaMode==='manual'||(areaMode==='auto'&&a.area)){
+   if(areaMode==='manual'){requested=normalizeAddress(manual);selected=ws.getRange(requested);}
+   else selected=ws.getUsedRangeOrNullObject(true);
    selected.load('address,width,height,columnCount,rowCount');await c.sync();
-   if(!(selected.width>0&&selected.height>0))throw Error('Vùng in không có kích thước hiển thị.');
+   if(selected.isNullObject||!(selected.width>0&&selected.height>0))throw Error('Vùng in không có kích thước hiển thị.');
    chosen={...a,address:selected.address,width:selected.width,height:selected.height,columns:selected.columnCount,rows:selected.rowCount};
  }
  chosen={...chosen,visibleColumns:await visibleCount(c,selected,chosen.columns)};
- const warnings=requested?await mergeWarnings(c,selected):[];
- return {a:chosen,p:plan(chosen,requested?chosen.address:null,mode,profile),baseline:a,manual:requested,warnings,mode,profile};
+ const warnings=areaMode==='manual'?await mergeWarnings(c,selected):[];
+ const proposedArea=areaMode==='keep'||(a.area&&chosen.address===a.address)?null:chosen.address;
+ return {a:chosen,p:plan(chosen,proposedArea,mode,profile),baseline:a,manual:requested,warnings,mode,profile,areaMode,proposedArea};
 }
 async function apply(c,analysis,ids){
  const {ws,a}=await read(c);if(!same(a,analysis.baseline||analysis.a))throw Error('Sheet hoặc bố cục đã thay đổi. Hãy phân tích lại.');
- const fresh=await analyze(c,analysis.manual??null,analysis.mode,analysis.profile);if(!same(fresh.a,analysis.a)||!same(fresh.baseline,a)||!same(fresh.warnings,analysis.warnings))throw Error('Kích thước vùng in đã thay đổi. Hãy phân tích lại.');
+ const fresh=await analyze(c,analysis.manual??null,analysis.mode,analysis.profile,analysis.areaMode);if(!same(fresh.a,analysis.a)||!same(fresh.baseline,a)||!same(fresh.warnings,analysis.warnings))throw Error('Kích thước vùng in đã thay đổi. Hãy phân tích lại.');
  const p=fresh.p,selected=p.changes.filter(x=>ids.includes(x.id)).map(x=>x.id);
- if(analysis.manual&&!selected.includes('area'))throw Error('Cần chọn đặt vùng in đã nhập hoặc phân tích lại với vùng tự động.');if(!selected.length)return 'Không có thay đổi được chọn.';
+ if(fresh.p.changes.some(x=>x.id==='area')&&fresh.a.address!==a.address&&!selected.includes('area'))throw Error('Cần chọn thay đổi vùng in hoặc phân tích lại với vùng hiện tại.');if(!selected.length)return 'Không có thay đổi được chọn.';
  // Preserve previous settings before attempting writes; no cell formatting changes.
  undo={before:a,ids:selected,after:null};queue(ws.pageLayout,target(a,p,selected),selected);
  try{await c.sync();undo.after=(await read(c)).a;}catch(e){throw Error('Có thể một phần thiết lập đã thay đổi; kiểm tra Ctrl+P. '+e.message);}
