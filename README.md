@@ -1,4 +1,4 @@
-# Office Utility Add-in 2.1.10
+# Office Utility Add-in 2.2.0
 
 Hai tiện ích: kiểm tra hành trình GPS (Excel) và tối ưu trang in cơ bản (Excel, Word).
 
@@ -27,3 +27,5 @@ Giao diện tách riêng: Excel có GPS, Tối ưu trang in, Thiết lập trang
 Fix Print Layout: nhập Từ ô/Đến ô riêng, tự ghép địa chỉ và hỗ trợ Enter để phân tích; có thể dùng một vùng đang chọn trong Excel. Nếu vùng chọn thay đổi sau phân tích thì yêu cầu phân tích lại.
 
 Smart Fit độc lập (ExcelApi 1.13): AutoFit sau xác nhận, khoảng đệm theo Scale, giữ ô gộp/hàng cột ẩn và định dạng, đo toàn vùng sử dụng trên trục đã chọn, khôi phục kích thước trong phiên. Không tự đổi thiết lập in hoặc Wrap Text. Giới hạn 2.000 hàng, 150 cột, 200.000 ô; Ctrl+P để xác nhận.
+
+Word Fix Print Layout (WordApiDesktop 1.3, WordApi 1.3): phân tích theo section, chọn khổ A4 hoặc giữ, hướng tự động dựa trên chiều rộng bảng, chọn lề, cảnh báo bảng vượt vùng soạn thảo, khoảng cách đoạn lớn, section chẵn/lẻ; chọn lặp dòng đầu từng bảng. Xác nhận từng nhóm và khôi phục thiết lập trong phiên. Không tự đổi chiều rộng bảng, khoảng cách đoạn, ngắt trang hay số trang; section phức tạp được giữ nguyên. Print Health Score tạm hoãn.
