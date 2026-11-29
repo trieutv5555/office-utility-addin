@@ -1,6 +1,6 @@
 const PrintHelper=(()=>{
 'use strict';
-const cm=72/2.54, standard=[2,2,2.5,2].map(x=>x*cm), narrow=[1.27,1.27,1.27,1.27].map(x=>x*cm);
+const cm=72/2.54, standard=[2,2,2.5,2].map(x=>x*cm), narrow=[1.27,1.27,1.27,1.27].map(x=>x*cm), economy=[1,1,1,1].map(x=>x*cm), balanced=[1.5,1.5,1.5,1.5].map(x=>x*cm);
 const dims={A4:[21,29.7],A3:[29.7,42],Letter:[21.59,27.94],Legal:[21.59,35.56]};
 const fit={horizontalFitToPages:1,verticalFitToPages:0};
 function estimate(a,o){
@@ -12,16 +12,41 @@ function estimate(a,o){
  return {scale:Math.floor(s*100),wide:Math.ceil(a.width*s/w-1e-9),tall:Math.ceil(a.height*s/h-1e-9)};
 }
 function recommend(a){
- const make=(orientation,margins)=>{const o={paperSize:'A4',orientation,margins,zoom:fit};return {...o,estimate:estimate(a,o)}};
- const p=make('Portrait',standard),l=make('Landscape',standard);
- if(!p.estimate||!l.estimate)throw Error('Không đủ kích thước vùng in.');
- function choose(p,l){const x=p.estimate,y=l.estimate;if(x.scale<65&&y.scale>x.scale)return l;if(x.scale>=90&&y.scale>=90)return x.tall<=y.tall?p:l;if(y.scale-x.scale>=15||(a.columns>8&&y.scale-x.scale>=8))return l;return x.scale>=80&&x.tall<=y.tall?p:y.scale>x.scale?l:p;}
- let best=choose(p,l);if(best.estimate.scale<80){const n=choose(make('Portrait',narrow),make('Landscape',narrow));if(n.estimate.scale>best.estimate.scale)best=n;}
- return {portrait:p,landscape:l,best};
+ const make=(orientation,margins,label)=>{const o={paperSize:'A4',orientation,margins,zoom:fit};return {...o,label,estimate:estimate(a,o)}};
+ const profiles=[['Lề hiện tại',a.margins],['Tiết kiệm 1 cm',economy],['Lề hẹp',narrow],['Cân đối',balanced],['Thông thường',standard]];
+ // Existing margins below 1 cm may be retained, never newly introduced.
+ const candidates=profiles.flatMap(([label,m])=>['Portrait','Landscape'].map(o=>make(o,m,label))).filter(x=>x.estimate);
+ if(!candidates.length)throw Error('Không đủ kích thước vùng in.');
+ function choose(list){
+   const max=Math.max(...list.map(x=>x.estimate.scale));
+   // Prefer preserving the existing margins if within 2 percentage points
+   // and no additional estimated pages versus the best-scale alternatives.
+   const top=list.filter(x=>x.estimate.scale===max);
+   const minPages=Math.min(...top.map(x=>x.estimate.tall));
+   const viable=list.filter(x=>x.estimate.scale>=max-2&&x.estimate.tall<=minPages);
+   const rank=(x)=> (x.label==='Lề hiện tại'?0:1);
+   viable.sort((x,y)=>rank(x)-rank(y)||y.estimate.scale-x.estimate.scale||x.estimate.tall-y.estimate.tall||
+     (x.orientation===a.orientation?0:1)-(y.orientation===a.orientation?0:1)||
+     (a.columns>8?(x.orientation==='Landscape'?0:1):(x.orientation==='Portrait'?0:1))-(a.columns>8?(y.orientation==='Landscape'?0:1):(y.orientation==='Portrait'?0:1)));
+   return viable[0];
+ }
+ const portrait=choose(candidates.filter(x=>x.orientation==='Portrait')),landscape=choose(candidates.filter(x=>x.orientation==='Landscape'));
+ let best=choose(candidates);
+ const current=estimate(a,a);
+ // Never replace a working A4 one-wide configuration with a smaller scale.
+ if(a.paperSize==='A4'&&current&&current.wide===1&&current.scale>=best.estimate.scale&&current.tall<=best.estimate.tall){
+   best={paperSize:'A4',orientation:a.orientation,margins:a.margins,zoom:a.zoom,label:'Lề hiện tại',estimate:current};
+ }
+ // Also protect the existing fit geometry when actual zoom is unreadable.
+ if(!a.zoom&&a.paperSize==='A4'){
+   const existing=make(a.orientation,a.margins,'Lề hiện tại');
+   if(existing.estimate&&existing.estimate.scale>=best.estimate.scale&&existing.estimate.tall<=best.estimate.tall)best=existing;
+ }
+ return {portrait,landscape,best,current};
 }
 function plan(a){
  const rec=recommend(a),b=rec.best;
- const pairs=[['paperSize','Khổ giấy','A4'],['orientation','Hướng giấy',b.orientation],['margins','Lề trên/dưới/trái/phải',b.margins],['area','Vùng in',a.area||a.address],['zoom','Co giãn',fit],['centerHorizontally','Căn giữa ngang',true]];
+ const pairs=[['paperSize','Khổ giấy','A4'],['orientation','Hướng giấy',b.orientation],['margins','Lề trên/dưới/trái/phải',b.margins],['area','Vùng in',a.area||a.address],['zoom','Co giãn',b.zoom],['centerHorizontally','Căn giữa ngang',true]];
  return {rec,changes:pairs.filter(([k,_,v])=>(k!=='zoom'||a.zoom!==null)&&JSON.stringify(a[k])!==JSON.stringify(v)).map(([id,label,next])=>({id,label,old:a[id],next}))};
 }
 function target(a,p,ids){const o={...a};for(const x of p.changes)if(ids.includes(x.id))o[x.id]=x.next;return o;}

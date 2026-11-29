@@ -69,7 +69,7 @@ const PrintTools=(()=>{'use strict'; function pageFitWidth(p,columnCount){
    return out;
  }
 
-const presets={normal:[2,2,2.5,2],admin:[2,2,3,1.5],narrow:[1.27,1.27,1.27,1.27]};
+const presets={normal:[2,2,2.5,2],admin:[2,2,3,1.5],narrow:[1.27,1.27,1.27,1.27],economy:[1,1,1,1],balanced:[1.5,1.5,1.5,1.5]};
 function zoomOptions(mode,scale){if(mode==='keep')return null;if(mode==='wide')return {horizontalFitToPages:1,verticalFitToPages:0};if(mode==='all')return {horizontalFitToPages:1,verticalFitToPages:1};if(mode==='tall')return {horizontalFitToPages:0,verticalFitToPages:1};if(mode==='scale'&&/^\d+$/.test(String(scale).trim())&&Number(scale)>=10&&Number(scale)<=400)return {scale:Number(scale)};throw Error('Tỷ lệ in phải là số nguyên từ 10 đến 400%.');}
 function validate(o){if(!['A4','A3','Letter','Legal'].includes(o.paper)||!['keep','Portrait','Landscape'].includes(o.orientation))throw Error('Khổ giấy hoặc hướng giấy không hợp lệ.');return marginPoints(o.margins);}
 async function excel(c,o,supports,confirm){
