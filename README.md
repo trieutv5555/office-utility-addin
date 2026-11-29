@@ -1,4 +1,4 @@
-# Office Utility Add-in 2.1.5
+# Office Utility Add-in 2.1.6
 
 Hai tiện ích: kiểm tra hành trình GPS (Excel) và tối ưu trang in cơ bản (Excel, Word).
 
@@ -17,3 +17,5 @@ Khi chưa đặt vùng in, Fix Print Layout cho phép nhập địa chỉ A1 ho�
 Ưu tiên ít trang khi tỷ lệ tương đương; tính số cột hiển thị (tối đa 512 cột), cảnh báo ô gộp bị cắt nếu API hỗ trợ.
 
 Ba mục tiêu tối ưu (bảo toàn, cân đối, tiết kiệm); chọn trực tiếp cấu hình lề và xem tỷ lệ/số trang ước tính trước khi xác nhận. Không tự đổi dữ liệu.
+
+Cập nhật: phiên bản trong HTML và version.json phải trùng, tăng query asset mỗi lần phát hành. Add-in kiểm tra bản mới khi mở và mỗi 2 phút khi hiển thị. Bấm Tải bản mới hoặc Tải lại để mở URL mới, không xóa cache Office. Bản trước 2.1.6 cần tải lại/xóa cache một lần để nhận cơ chế này. Không tự tải lại khi thao tác đang chạy.
