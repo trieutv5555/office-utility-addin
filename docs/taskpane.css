@@ -59,40 +59,6 @@ textarea {
   resize: vertical;
 }
 
-#stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 8px 0; padding: 8px 10px; background: var(--soft); border-radius: 4px; }
-#stats[hidden] { display: none; }
-#stats dt { color: var(--muted); }
-#stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-
-.hint.small { margin: 6px 0 0; font-size: 12px; }
-.grid button.primary { width: auto; }
-
-#fx-results { margin-top: 10px; }
-.fx-col { margin-bottom: 12px; }
-.fx-head { margin: 0 0 4px; font-size: 13px; }
-button.fx-item {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0 8px;
-  width: 100%;
-  min-height: 0;
-  margin-top: 4px;
-  padding: 4px 8px;
-  text-align: left;
-  border-color: var(--line);
-}
-button.fx-item strong { font-weight: 600; }
-button.fx-item span { color: var(--muted); font-size: 12px; align-self: center; }
-button.fx-item code {
-  grid-column: 1 / -1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 12px Consolas, "Courier New", monospace;
-  background: none;
-  padding: 0;
-}
-
 #status { min-height: 20px; margin: 12px 0 0; font-size: 13px; }
 #status.error { color: var(--danger); }
 input:not([type=checkbox]) { width:100%; padding:8px; margin:6px 0; border:1px solid var(--line); border-radius:5px; font:inherit; }
@@ -143,3 +109,5 @@ section details > button { width:100%; margin:3px 0; }
 #gps-section .gps-summary p{margin:4px 0 0;color:var(--muted);font-size:12.5px;}
 #gps-section #gps-settings-toggle{width:100%;margin:4px 0;color:#185abd;border-color:#a5b9d5;}
 #gps-section > details > .gps-run{background:#185abd;border-color:#185abd;font-weight:600;margin-top:8px;}
+
+[hidden]{display:none!important}.tile{display:flex;flex-direction:column;gap:5px;text-align:left;width:100%;padding:16px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px}.tile strong{font-size:16px;color:var(--accent)}.tile span{font-size:13px;color:var(--muted)}#home section{border:0;padding:8px 0}#print-view label:not(.check){display:block;font-weight:600}#print-view .grid{grid-template-columns:repeat(2,minmax(0,1fr))}#print-view>button,#gps-view>button{margin-top:12px}

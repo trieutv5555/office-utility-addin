@@ -5,18 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tiện ích văn phòng</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="taskpane.css?v=1.0.12">
+  <link rel="stylesheet" href="taskpane.css?v=2.0.0">
 </head>
 <body>
   <header>
     <h1>Tiện ích văn phòng</h1>
-    <p id="app-version">Phiên bản 1.0.12</p>
+    <p id="app-version">Phiên bản 2.0.0</p>
     <p id="host-label">Đang kết nối với Office…</p>
   </header>
 
-  <label for="tool-search">Tìm công cụ</label><input id="tool-search" type="search" placeholder="Ví dụ: công thức, trùng, số">
-  <main>
-<section data-host="Excel" id="gps-section">
+  <main><div id="home" hidden><section data-host="Excel"><button class="tile" data-nav="gps"><strong>Kiểm tra hành trình GPS</strong><span>Phân tích chuyến xe và thời gian dừng</span></button></section><section><button class="tile" data-nav="print"><strong>Tối ưu trang in</strong><span>Khổ giấy, lề và bố cục in</span></button></section></div>
+<div id="gps-view" hidden><button data-nav="home">← Quay lại</button><section data-host="Excel" id="gps-section">
 <h2>Kiểm tra hành trình GPS</h2>
 <div id="gps-config-summary" class="gps-summary" hidden><strong id="gps-summary-state"></strong><p id="gps-summary-sites"></p><p id="gps-summary-rules"></p></div>
 <button type="button" id="gps-settings-toggle" data-action="xl-gps-toggle" aria-controls="gps-settings-panel" aria-expanded="true">Thu gọn cài đặt</button>
@@ -35,99 +34,14 @@
 <div class="gps-actions"><button type="button" data-action="xl-gps-reset">Khôi phục mặc định</button><button type="button" data-action="xl-gps-clear">Xóa cài đặt GPS</button><button type="button" class="primary gps-save" data-action="xl-gps-save">Lưu cài đặt GPS</button></div>
 </div>
 <button type="button" class="primary gps-run" data-action="xl-gps">Kiểm tra và tách chuyến GPS</button>
-</section>
-    <section>
-      <h2>Chuẩn hoá văn bản</h2>
-      <p class="hint">Áp dụng cho vùng hoặc đoạn văn bản đang chọn.</p>
-      <div class="grid">
-        <button data-action="trim">Xoá khoảng trắng thừa</button>
-        <button data-action="noaccent">Bỏ dấu tiếng Việt</button>
-        <button data-action="upper">CHỮ HOA</button>
-        <button data-action="lower">chữ thường</button>
-        <button data-action="proper" class="wide">Viết Hoa Đầu Mỗi Từ</button>
-      </div>
-    </section>
-
-    <section data-host="Excel">
-      <h2>Số thành chữ</h2>
-      <p class="hint">Chọn một cột số. Kết quả ghi vào cột ngay bên phải, chỉ ở những dòng có số.</p>
-      <label class="check"><input type="checkbox" id="xl-currency" checked> Thêm “đồng” ở cuối</label>
-      <button class="primary" data-action="xl-words">Đọc số thành chữ</button>
-    </section>
-
-    <section data-host="Excel">
-      <h2>Dòng trùng</h2>
-      <p class="hint">So sánh cả dòng trong vùng chọn, không phân biệt hoa/thường. Giữ dòng xuất hiện đầu tiên.</p>
-      <div class="grid">
-        <button data-action="xl-dup-mark">Tô vàng dòng trùng</button>
-        
-      </div>
-      <div id="duplicate-results"></div>
-    </section>
-
-    <section data-host="Excel">
-      <h2>Kiểm tra công thức trong cột</h2>
-      <p class="hint">Chọn một hoặc nhiều cột. Công thức được so sánh theo vị trí tương đối nên công thức kéo xuống vẫn tính là giống nhau. Ô khác với công thức chiếm đa số của cột sẽ được liệt kê; bấm vào dòng để đến ô đó.</p>
-      <label class="check"><input type="checkbox" id="fx-manual" checked> Báo cả ô nhập tay (số/chữ) nằm giữa các công thức</label>
-      <label class="check"><input type="checkbox" id="fx-highlight"> Tô đỏ nhạt các ô bất thường</label>
-      <div class="grid">
-        <button class="primary" data-action="xl-fx-check">Kiểm tra công thức</button>
-        <button data-action="xl-fx-clear">Bỏ tô màu</button>
-      </div>
-      <p class="hint small">Khôi phục màu nền đã lưu trong phiên hiện tại; không bảo toàn mọi kiểu tô hoặc định dạng có điều kiện.</p>
-      <div id="fx-results"></div>
-    </section>
-
-    <section data-host="Word">
-      <h2>Dọn dẹp tài liệu</h2>
-      <p class="hint">Gộp khoảng trắng liên tiếp và bỏ các đoạn trống thừa trong toàn bộ tài liệu.</p>
-      <button class="primary" data-action="wd-clean">Dọn dẹp toàn bộ tài liệu</button>
-    </section>
-
-    <section data-host="Word">
-      <h2>Thay thế hàng loạt</h2>
-      <p class="hint">Mỗi dòng một cặp, dạng: <code>cũ =&gt; mới</code></p>
-      <textarea id="wd-pairs" rows="5" spellcheck="false" placeholder="Cty => Công ty&#10;TP.HCM => Thành phố Hồ Chí Minh"></textarea>
-      <label class="check"><input type="checkbox" id="wd-case"> Phân biệt hoa/thường</label>
-      <button class="primary" data-action="wd-replace">Thay thế</button>
-    </section>
-
-    
-    <section data-host="Excel"><h2>Rà soát dữ liệu nhiều sheet</h2><p class="hint">Chỉ đọc, bỏ qua sheet ẩn. Tối đa 1 triệu ô/sheet, 5 triệu ô/lượt; riêng công thức tối đa 100.000 dòng/cột. Lưu tối đa 10.000 kết quả.</p><label class="check"><input id="audit-all" type="checkbox" checked> Tất cả sheet hiện</label><input id="audit-query" placeholder="Từ khoá / công thức"><div class="grid"><button data-action="audit-search">Tìm toàn workbook</button><button data-action="audit-duplicate">Dòng trùng</button><button data-action="audit-formula">Sai / thiếu công thức</button><button data-action="audit-errors">Lỗi #REF!, #N/A…</button><button data-action="audit-blank">Ô trống</button></div></section>
-    <section data-host="Excel"><h2>Định dạng nhanh</h2><div class="grid"><button data-action="xl-format">Wrap + Middle Align</button></div></section>
-    
-<section data-host="Excel"><h2>Chuyển đổi dữ liệu</h2><p class="hint">Chọn vùng dữ liệu. Bỏ qua mã có số 0 đầu.</p><select id="g-number-mode"><option value="vi">Việt Nam: 1.234,56</option><option value="en">Quốc tế: 1,234.56</option></select><button data-action="g-number">Text thành Number</button><button data-action="g-fill">Điền ô trống theo dòng trên</button></section>
-<section data-host="Excel"><h2>Tách và ghép cột</h2><p class="hint">Chọn vùng nguồn, nhập ô đích trống trên cùng sheet.</p><input id="g-sep" placeholder="Ký tự phân tách" value=";"><input id="g-dest" placeholder="Ô đích, ví dụ H2" value=""><button data-action="g-split">Tách cột</button><button data-action="g-join">Ghép cột</button></section>
-<section data-host="Excel"><h2>So sánh và kiểm tra tham chiếu</h2><input id="g-other-sheet" placeholder="Sheet đối chiếu (trống = sheet hiện tại)" value=""><input id="g-other-range" placeholder="Vùng đối chiếu, ví dụ A2:B10" value=""><button data-action="g-compare">So sánh giá trị hai vùng</button><button data-action="g-sequence">Kiểm tra số thứ tự</button><input id="g-expected" placeholder="Tên sheet tham chiếu dự kiến (tuỳ chọn)" value=""><button data-action="g-refs">Kiểm tra tham chiếu và liên kết ngoài</button><button data-action="g-report">Tạo sheet báo cáo có liên kết</button></section>
-<section data-host="Excel"><h2>Tổng hợp sheet</h2><p class="hint">Nhập tên sheet, mỗi dòng một tên. Gộp chỉ lấy giá trị.</p><textarea id="g-sheets" rows="4" placeholder="Sheet1&#10;Sheet2"></textarea><button data-action="g-merge">Gộp giá trị các sheet</button><button data-action="g-index">Tạo mục lục</button></section>
-<section data-host="Word"><h2>Rà soát văn bản</h2><label class="check"><input id="g-word-all" type="checkbox"> Toàn bộ nội dung chính</label><button data-action="g-word-punct">Rà soát khoảng trắng và dấu câu</button></section>
-<section data-host="Word"><h2>Căn lề A4</h2>
-<p class="hint">Mặc định theo lề văn bản hành chính. Đơn vị cm. Áp dụng toàn bộ tài liệu, giữ hướng giấy từng section; bỏ lề đóng gáy và lề đối xứng.</p>
-<div class="grid">
-<div><label for="g-margin-top">Trên</label><input id="g-margin-top" inputmode="decimal" value="2"></div>
-<div><label for="g-margin-bottom">Dưới</label><input id="g-margin-bottom" inputmode="decimal" value="2"></div>
-<div><label for="g-margin-left">Trái</label><input id="g-margin-left" inputmode="decimal" value="3"></div>
-<div><label for="g-margin-right">Phải</label><input id="g-margin-right" inputmode="decimal" value="1.5"></div>
-</div>
-<label class="check"><input type="checkbox" id="g-margin-fit"> AutoFit bảng Word sau khi căn lề</label>
-<button class="primary" data-action="g-word-margins">Áp dụng căn lề A4</button>
-<p class="hint">Yêu cầu WordApiDesktop 1.3. Có thể thay đổi số trang; đối tượng Excel liên kết không được co giãn.</p></section>
-<section data-host="Word"><h2>AutoFit bảng</h2>
+</section></div>
+<div id="print-view" hidden><button data-nav="home">← Quay lại</button><section><h2>Thiết lập trang in</h2><label>Khổ giấy<select id="print-paper"><option>A4</option><option>A3</option><option>Letter</option><option>Legal</option></select></label>
+<label>Hướng giấy<select id="print-orientation"><option value="keep">Giữ nguyên</option><option value="Portrait">Dọc</option><option value="Landscape">Ngang</option></select></label>
+<label>Cấu hình lề<select id="print-preset"><option value="normal">Báo cáo thông thường</option><option value="admin">Hành chính Việt Nam</option><option value="narrow">Tiết kiệm giấy</option><option value="custom">Tùy chỉnh</option></select></label><div class="grid"><label>Trên (cm)<input id="print-top" inputmode="decimal" value="2"></label><label>Dưới (cm)<input id="print-bottom" inputmode="decimal" value="2"></label><label>Trái (cm)<input id="print-left" inputmode="decimal" value="2.5"></label><label>Phải (cm)<input id="print-right" inputmode="decimal" value="2"></label></div>
+<div data-host="Excel"><label>Co giãn<select id="print-zoom"><option value="wide">Vừa tất cả cột trên 1 trang</option><option value="all">Vừa toàn bộ trên 1 trang</option><option value="tall">Vừa tất cả dòng trên 1 trang</option><option value="scale">Tỷ lệ tùy chỉnh</option><option value="keep">Giữ nguyên</option></select></label><label id="scale-wrap" hidden>Tỷ lệ (%)<input id="print-scale" inputmode="numeric" value="85"></label><label class="check"><input type="checkbox" id="print-horizontal" checked> Căn giữa ngang</label><label class="check"><input type="checkbox" id="print-vertical"> Căn giữa dọc</label><label>Vùng in<select id="print-area"><option value="keep">Giữ vùng in hiện tại</option><option value="used">Vùng có dữ liệu</option><option value="selection">Vùng đang chọn</option></select></label><p class="hint">Vùng có dữ liệu không bao gồm hình ảnh ngoài các ô có dữ liệu. Chỉ áp dụng sheet đang mở.</p></div>
+<div data-host="Word"><label class="check"><input type="checkbox" id="print-word-fit"> AutoFit bảng sau khi căn lề</label><p class="hint">Áp dụng toàn bộ section, giữ lề đóng gáy và lề đối xứng; có thể thay đổi số trang.</p></div><button class="primary" data-action="print-apply">Áp dụng thiết lập in</button></section><section data-host="Word"><h2>AutoFit bảng</h2>
 <label for="g-fit-scope">Phạm vi</label><select id="g-fit-scope"><option value="all" selected>Toàn bộ bảng trong nội dung chính</option><option value="current">Bảng tại vị trí con trỏ</option></select>
 <label for="g-fit-mode">Chế độ</label><select id="g-fit-mode"><option value="Window" selected>Vừa chiều rộng trang</option><option value="Content">Vừa nội dung</option><option value="FixedSize">Cố định chiều rộng cột</option></select>
 <label class="check"><input type="checkbox" id="g-fit-normalize" checked> Chuẩn hóa chiều rộng và căn trái bảng (chỉ chế độ vừa trang)</label>
 <p class="hint">Đặt chiều rộng theo vùng soạn thảo khi Word hỗ trợ và xác định được section một cột. Không thay đổi lề trang, độ thụt lề riêng hoặc kiểu bao quanh chữ. Không xử lý bảng lồng, đầu/chân trang hay đối tượng Excel liên kết. Hai chế độ vừa nội dung và cố định cần WordApiDesktop 1.4.</p>
-<button class="primary" data-action="g-word-autofit">Áp dụng AutoFit</button></section>
-<section data-host="Word"><h2>Số tiền thành chữ</h2><select id="g-word-number"><option value="vi">Việt Nam: 1.234,56</option><option value="en">Quốc tế: 1,234.56</option></select><button data-action="g-word-money">Chèn số tiền bằng chữ</button></section>
-    <section id="report-section"><h2>Kết quả rà soát</h2><button data-action="export-csv">Xuất CSV</button><div id="extra-results"></div></section>
-  </main>
-
-  <p id="status" role="status" aria-live="polite"></p>
-
-  <script src="textutils.js?v=1.0.12"></script>
-  <script src="extra.js?v=1.0.12"></script>
-  <script src="general.js?v=1.0.12"></script>
-  <script src="gps.js?v=1.0.12"></script>
-  <script src="taskpane.js?v=1.0.12"></script>
-</body>
-</html>
+<button class="primary" data-action="g-word-autofit">Áp dụng AutoFit</button></section></div></main><p id="status" role="status" aria-live="polite"></p><script src="gps.js?v=2.0.0"></script><script src="print.js?v=2.0.0"></script><script src="taskpane.js?v=2.0.0"></script></body></html>

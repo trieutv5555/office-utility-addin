@@ -1,5 +1,6 @@
 const GPS = (() => {
 'use strict';
+function safeSpreadsheetText(v){return typeof v==='string'&&(/^[\s\uFEFF]*[=+\-@]/.test(v)||/^[\t\r\n]/.test(v))?"'"+v:v;}
 function calculate(data, config){
   config = validateConfig(config);
   const FIRST_DATA_ROW = 5;
@@ -601,7 +602,7 @@ async function run(){
  trips.forEach((t,i)=>put(i+5,t.map((v,c)=>[1,2,3,6,7,10,11].includes(c)&&typeof v==='string'&&v.startsWith('=')?'':v)));
  put(total,['Tổng']);put(dt,['CHI TIẾT DỪNG XE GIỮA CHUYẾN TRÊN '+config.restMinutes+' PHÚT']);put(dt+1,['Chuyến ≥'+config.minKm+' km; gộp điểm dừng cùng địa chỉ hoặc ≤300 m, cách <10 phút, xe nhích <1 km.']);
  put(dh,['Chuyến','Thứ tự dừng','Địa chỉ','Bắt đầu dừng','Kết thúc dừng','Thời gian (phút)','Dòng đầu Data','Dòng cuối Data']);
- rests.forEach((r,i)=>put(df+i,[r.trip,r.order,TextUtils.safeSpreadsheetText(r.address),times[r.start],times[r.end],r.minutes,r.start+5,r.end+5]));if(!rests.length)put(df,['Không có lần dừng xe giữa chuyến trên '+config.restMinutes+' phút']);matrix[de-1][4]='Tổng';
+ rests.forEach((r,i)=>put(df+i,[r.trip,r.order,safeSpreadsheetText(r.address),times[r.start],times[r.end],r.minutes,r.start+5,r.end+5]));if(!rests.length)put(df,['Không có lần dừng xe giữa chuyến trên '+config.restMinutes+' phút']);matrix[de-1][4]='Tổng';
  for(let i=0;i<matrix.length;i+=1000)out.getRangeByIndexes(i,0,Math.min(1000,matrix.length-i),15).values=matrix.slice(i,i+1000);
  trips.forEach((t,i)=>[1,2,3,6,7,10,11].forEach(c=>{if(typeof t[c]==='string'&&t[c].startsWith('='))out.getCell(i+4,c).formulas=[[t[c]]];}));
  if(trips.length){out.getRange('G'+total+':H'+total).formulas=[['=SUM(G5:G'+(total-1)+')','=SUM(H5:H'+(total-1)+')']];for(const a of ['E5:F'+(total-1),'M5:M'+(total-1)])out.getRange(a).numberFormat=Array.from({length:trips.length},()=>Array(a.startsWith('E')?2:1).fill('dd/mm/yyyy hh:mm:ss'));for(const a of ['G5:H'+(total-1),'K5:L'+(total-1)])out.getRange(a).numberFormat=Array.from({length:trips.length},()=>['0.00','0.00']);}else out.getRange('G'+total+':H'+total).values=[[0,0]];
