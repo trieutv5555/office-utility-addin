@@ -11,6 +11,16 @@ function rectangle(r){return {r:r.rowIndex,c:r.columnIndex,rows:r.rowCount,cols:
 const intersects=(start,count,i)=>i>=start&&i<start+count;
 function valid(b){return b.rows>0&&b.cols>0&&b.rows<=maxRows&&b.cols<=maxCols&&b.rows*b.cols<=maxCells;}
 function candidateWidth(old,fit,scale,safe,protectedColumn){if(!Number.isFinite(fit)||fit<=0)return old;const next=padded(fit,scale,safe);return protectedColumn?Math.max(old,next):next;}
+function dataRuns(first,count,column,merges){
+ const blocks=merges.filter(m=>intersects(m.c,m.cols,column)).sort((a,b)=>a.r-b.r);
+ const runs=[];let start=first;
+ for(const m of blocks){
+   if(m.r>start)runs.push([start,m.r-start]);
+   start=Math.max(start,m.r+m.rows);
+ }
+ if(start<first+count)runs.push([start,first+count-start]);
+ return runs;
+}
 async function scan(c,opts){
  const ws=c.workbook.worksheets.getActiveWorksheet();ws.load('id,name');
  const used=ws.getUsedRangeOrNullObject();used.load('address,rowIndex,columnIndex,rowCount,columnCount');
@@ -37,7 +47,11 @@ async function scan(c,opts){
  const merges=used.getMergedAreasOrNullObject();merges.load('areaCount');await c.sync();
  let merged=[];
  if(!merges.isNullObject){const ar=merges.areas;ar.load('items/rowIndex,items/columnIndex,items/rowCount,items/columnCount');await c.sync();merged=ar.items.map(rectangle);}
- const colState=cols.map(x=>{const f=x.range.format;return {index:x.index,old:f.columnWidth,hidden:x.range.columnHidden,merged:merged.some(m=>intersects(m.c,m.cols,x.index)),protect:f.wrapText!==false||f.shrinkToFit!==false||!['General','Left','Center','Right'].includes(f.horizontalAlignment),inScope:intersects(sb.c,sb.cols,x.index)};});
+ used.load("text");await c.sync();
+ const colState=cols.map(x=>{const f=x.range.format;
+ const blocks=merged.filter(m=>intersects(m.c,m.cols,x.index));
+ const runs=dataRuns(ub.r,ub.rows,x.index,blocks).filter(([r,n])=>used.text.slice(r-ub.r,r-ub.r+n).some(row=>String(row[x.index-ub.c]).trim()));
+ return {index:x.index,old:f.columnWidth,hidden:x.range.columnHidden,runs,merged:blocks.some(m=>m.cols===1)||!runs.length,protect:!blocks.length&&(f.wrapText!==false||f.shrinkToFit!==false||!['General','Left','Center','Right'].includes(f.horizontalAlignment)),inScope:intersects(sb.c,sb.cols,x.index)};});
  const rowState=rows.map(x=>({index:x.index,old:x.range.format.rowHeight,hidden:x.range.rowHidden,merged:merged.some(m=>intersects(m.r,m.rows,x.index)),inScope:intersects(sb.r,sb.rows,x.index)}));
  const finite=x=>typeof x.hidden==='boolean'&&(x.hidden||Number.isFinite(x.old)&&x.old>0);
  if(!colState.every(finite)||!rowState.every(finite))throw Error('Không đọc được kích thước hàng/cột để khôi phục an toàn.');
@@ -66,9 +80,24 @@ async function apply(c,preview){
  // Native AutoFit mutates geometry: only run after explicit confirmation. Save all used row heights, including automatic changes caused by columns.
  undo=null;
  try{
-   for(const x of s.colTargets)colsBy.get(x.index).format.autofitColumns();
-   let measured=await dimensions(c,s);
-   const fitMap=new Map(measured.cols.map(x=>[x.index,x.old]));
+   const fitMap=new Map();
+   const passes=Math.max(0,...s.colTargets.map(x=>x.runs.length));
+   for(let i=0;i<passes;i++){
+     const ranges=[];
+     for(const x of s.colTargets){
+       if(!x.runs[i])continue;
+       const [row,count]=x.runs[i],range=s.ws.getRangeByIndexes(row,x.index,count,1);
+       range.format.autofitColumns();range.format.load('columnWidth');
+       ranges.push([x.index,range]);
+     }
+     await c.sync();
+     for(const [index,range] of ranges){
+       const width=range.format.columnWidth;
+       if(!Number.isFinite(width)||width<=0)throw Error('Không đo được chiều rộng cột '+label(index)+'.');
+       fitMap.set(index,Math.max(fitMap.get(index)||0,width));
+     }
+   }
+   let measured;
    let scale=s.snap.scale??75,extra=padding(scale);
    for(let pass=0;pass<6;pass++){
      for(const x of s.colTargets)colsBy.get(x.index).format.columnWidth=candidateWidth(x.old,fitMap.get(x.index),scale,opts.safe,x.protect);
