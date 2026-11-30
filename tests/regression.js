@@ -72,3 +72,10 @@ const longReport={...sample,width:400,height:1470,paperSize:'A4',orientation:'Po
 assert.equal(H.estimate(longReport,longReport).tall,2);
 assert.equal(H.estimate({...longReport,titleHeight:100},longReport).tall,3);
 assert.match(read('taskpane.html'),/id="print-from" value="A1"/);
+
+(async()=>{
+ const rows=Array.from({length:30},(_,index)=>({index,old:20,eligible:true}));const p={need:35,scale:100};const ck=assert.ok;
+ let fit=12,heights=new Map(rows.map(x=>[x.index,x.old]));const range=i=>({rowHidden:false,load(){},format:{load(){},get rowHeight(){return heights.get(i)},set rowHeight(v){heights.set(i,v)},autofitRows(){heights.set(i,fit)}}});const ws={getRange:a=>range(Number(a.slice(1))-1),getRangeByIndexes:i=>range(i)};const c={sync:async()=>{}};
+ const scan={rows,left:0,width:5};const result=await H.compactRows(c,ws,p,scan);ck(result.rows.length>0&&[...heights.values()].every(v=>v>=14.25&&v<=20));ck(result.rows.reduce((n,x)=>n+x.before-x.after,0)>=p.need);
+ heights=new Map(rows.map(x=>[x.index,x.old]));fit=19;const fail=await H.compactRows(c,ws,p,scan);ck(fail.rows.length===0&&[...heights.values()].every(v=>v===20));
+})().catch(e=>{console.error(e);process.exitCode=1});
