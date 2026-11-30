@@ -21,6 +21,15 @@ function dataRuns(first,count,column,merges){
  if(start<first+count)runs.push([start,first+count-start]);
  return runs;
 }
+function printScales(rawZoom,page,geometry){
+ const value=typeof rawZoom==='string'?parseZoom(rawZoom):rawZoom;
+ const scale=Number(value?.scale);
+ const configured=Number.isFinite(scale)&&scale>=10&&scale<=400?scale:null;
+ const zoom=page.zoom?.scale?{horizontalFitToPages:1,verticalFitToPages:0}
+   :page.zoom??{horizontalFitToPages:1,verticalFitToPages:0};
+ return {configured,fit:PrintHelper.estimate(geometry,{...page,zoom})?.scale??null};
+}
+function parseZoom(value){try{return JSON.parse(value);}catch(_){return null;}}
 async function scan(c,opts){
  const ws=c.workbook.worksheets.getActiveWorksheet();ws.load('id,name');
  const used=ws.getUsedRangeOrNullObject();used.load('address,rowIndex,columnIndex,rowCount,columnCount');
@@ -58,8 +67,8 @@ async function scan(c,opts){
  const colTargets=colState.filter(x=>opts.columns&&x.inScope&&!x.hidden&&!x.merged),rowTargets=rowState.filter(x=>opts.rows&&x.inScope&&!x.hidden&&!x.merged);
  const pageData={paperSize:page.paperSize,orientation:page.orientation,margins:[page.topMargin,page.bottomMargin,page.leftMargin,page.rightMargin],zoom:PrintHelper.zoom(page.zoom)};
  const metric=printRange||scope,geometry={width:metric.width,height:metric.height};
- const est=PrintHelper.estimate(geometry,pageData);
- const snap={id:ws.id,name:ws.name,address:scope.address,used:used.address,cols:colState,rows:rowState,merged,scale:est?.scale??null,page:pageData,metric:metric.address,geometry,opts};
+ const scales=printScales(page.zoom,pageData,geometry);
+ const snap={id:ws.id,name:ws.name,address:scope.address,used:used.address,cols:colState,rows:rowState,merged,scale:scales.fit,configuredScale:scales.configured,page:pageData,metric:metric.address,geometry,opts};
  return {ws,scope,metric,cols,rows,colTargets,rowTargets,snap};
 }
 async function analyze(c,opts){
@@ -122,8 +131,8 @@ async function apply(c,preview){
  }
  undo={id:s.snap.id,used:s.snap.used,before:prior,after,opts};
  const changes=kind=>after[kind].filter((x,i)=>!x.hidden&&!near(x.old,prior[kind][i].old)).map(x=>({label:kind==='cols'?label(x.index):String(x.index+1),before:prior[kind].find(y=>y.index===x.index).old,after:x.old}));
- const est=PrintHelper.estimate({width:s.metric.width,height:s.metric.height},s.snap.page);
- return {columns:changes('cols'),rows:changes('rows'),before:s.snap.scale,after:est?.scale??null};
+ const scales=printScales({scale:s.snap.configuredScale},s.snap.page,{width:s.metric.width,height:s.metric.height});
+ return {columns:changes('cols'),rows:changes('rows'),configuredScale:scales.configured,fitScale:scales.fit};
 }
 async function restore(c,confirm){
  if(!undo)throw Error('Chưa có lần Smart Fit để khôi phục trong phiên.');
@@ -140,5 +149,5 @@ async function restore(c,confirm){
  if(!equivalent(await readNow(),saved.before))throw Error('Chưa xác minh được khôi phục hoàn toàn.');
  undo=null;return 'Đã khôi phục kích thước trước Smart Fit.';
 }
-return {padding,padded,candidateWidth,analyze,apply,restore};
+return {printScales,padding,padded,candidateWidth,analyze,apply,restore};
 })();

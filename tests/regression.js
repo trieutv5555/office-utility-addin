@@ -77,3 +77,8 @@ const onePage=H.recommend(smallSpill,'balanced','auto','Landscape').best;
 assert.equal(onePage.estimate.tall,1);
 assert.ok(onePage.estimate.scale>=95);
 assert.equal(H.recommend({...smallSpill,height:742.5},'balanced','auto','Landscape').best.estimate.tall,2);
+
+const scaleTest=new Function('PrintHelper',read('smart-fit.js')+'\nreturn SmartFit;')(H);
+const scalePage={paperSize:'A4',orientation:'Landscape',margins:[30,30,30,30],zoom:{scale:85}};
+assert.deepEqual(scaleTest.printScales({scale:85},scalePage,{width:1160,height:300}),{configured:85,fit:67});
+assert.deepEqual(scaleTest.printScales({horizontalFitToPages:1},{...scalePage,zoom:{horizontalFitToPages:1}},{width:1160,height:300}),{configured:null,fit:67});
