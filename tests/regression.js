@@ -146,3 +146,5 @@ async function testCompleteSetup(H,P,PS,W,F){
  return n;
 }
 const WS=new Function('PrintTools',read('word-setup.js')+'\nreturn WordSetup;')(P),PF=new Function(read('print-profiles.js')+'\nreturn PrintProfiles;')();testCompleteSetup(H,P,PS,WS,PF).then(n=>assert.equal(n,16)).catch(e=>{console.error(e);process.exitCode=1});
+
+assert.match(read('gps.js'),/all\.font\.name='Times New Roman';all\.font\.size=11;/);

@@ -553,7 +553,7 @@ async function clear(){
 // Office.js columnWidth is measured in points, not pixels.
 function formatReport(out,{total,dt,dh,df,de,tripCount,restCount}){
  const all=out.getRange('A1:O'+de).format;
- all.font.name='Times New Roman';all.font.size=10;
+ all.font.name='Times New Roman';all.font.size=11;
  all.verticalAlignment='Center';all.wrapText=false;all.rowHeight=15;
  // The two report tables share columns; D/E/F must also accommodate date/time.
  const widths=[43,62,180,104,104,104,70,70,65,65,65,65,104,65,180];
