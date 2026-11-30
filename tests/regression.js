@@ -129,3 +129,20 @@ async function testBatchSetup(S){
  return n;
 }
 const BPS=new Function('PrintHelper','PrintTools',read('page-setup.js')+'\nreturn PageSetup;')(H,P);testBatchSetup(BPS).then(n=>assert.equal(n,18)).catch(e=>{console.error(e);process.exitCode=1});
+
+async function testCompleteSetup(H,P,PS,W,F){
+ let n=0;const ck=v=>{if(!v)throw Error('Complete '+n);n++;};const cm=72/2.54;
+ const old={paperSize:'A4',orientation:'Portrait',topMargin:2*cm,bottomMargin:2*cm,leftMargin:2*cm,rightMargin:2*cm,headerDistance:cm,footerDistance:cm,pageWidth:21*cm,pageHeight:29.7*cm,gutter:0,gutterPosition:'Left',mirrorMargins:false};
+ const make=(text)=>{const p={...old,load(){}};let orient=p.orientation;Object.defineProperty(p,'orientation',{get:()=>orient,set:v=>{if(v!==orient){[p.pageWidth,p.pageHeight]=[p.pageHeight,p.pageWidth];orient=v;}}});return {pageSetup:p,body:{text,load(){}}};};
+ const a=make('A'),b=make('B'),ctx={document:{sections:{items:[a,b],load(){}}},sync:async()=>{}};
+ const o={paper:'keep',orientation:'Landscape',marginPreset:'keep',wordDistance:true,wordHeader:'1.2',wordFooter:'1.3'};
+ let state=(await W.read(ctx)).state;ck(state.length===2);ck(W.plan(state,o).every(x=>x.keys.length===3));ck((await W.apply(ctx,o,async()=>false,state)).message==='Đã hủy.');ck(a.pageSetup.orientation==='Portrait');
+ const res=await W.apply(ctx,o,async()=>true,state);ck(res.state.every(x=>x.orientation==='Landscape'&&Math.abs(x.headerDistance-1.2*cm)<.01));ck(a.body.text==='A');await W.restore(ctx,async()=>true);ck(a.pageSetup.orientation==='Portrait'&&Math.abs(b.pageSetup.footerDistance-cm)<.01);
+ state=(await W.read(ctx)).state;let fail=false;try{await W.apply(ctx,{...o,wordHeader:'4'},async()=>true,state)}catch(_){fail=true}ck(fail);
+ const mem=new Map(),store={getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v)};F.save('Excel','Test',{paper:'A4',areaAddress:'A1:P35',hfText:'private',margins:{top:'1'}},store);ck(F.list('Excel',store)[0].options.paper==='A4');ck(!JSON.stringify([...mem]).includes('private')&&!JSON.stringify([...mem]).includes('P35'));ck(F.list('Word',store).length===0);F.save('Excel','Test',{paper:'A5'},store);ck(F.list('Excel',store).length===1&&F.list('Excel',store)[0].options.paper==='A5');F.remove('Excel','Test',store);ck(!F.list('Excel',store).length);
+ const base={...old,zoom:{scale:100},headerFooter:{state:'Default',leftHeader:'',centerHeader:'',rightHeader:'',leftFooter:'',centerFooter:'',rightFooter:'&G'}};
+ const opts={paper:'keep',orientation:'keep',marginPreset:'keep',zoom:'keep',hfMode:'set',hfField:'centerFooter',hfText:'Trang &P / &N'};
+ const target=PS.targetExcel(base,opts,undefined);ck(target.headerFooter.centerFooter==='Trang &P / &N'&&target.headerFooter.rightFooter==='&G');fail=false;try{PS.targetExcel(base,{...opts,hfField:'rightFooter'},undefined)}catch(_){fail=true}ck(fail);fail=false;try{PS.targetExcel({...base,headerFooter:{...base.headerFooter,state:'OddAndEven'}},opts,undefined)}catch(_){fail=true}ck(fail);
+ return n;
+}
+const WS=new Function('PrintTools',read('word-setup.js')+'\nreturn WordSetup;')(P),PF=new Function(read('print-profiles.js')+'\nreturn PrintProfiles;')();testCompleteSetup(H,P,PS,WS,PF).then(n=>assert.equal(n,16)).catch(e=>{console.error(e);process.exitCode=1});

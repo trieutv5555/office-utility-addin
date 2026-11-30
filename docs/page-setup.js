@@ -3,7 +3,8 @@ const PageSetup=(()=>{
 const margins=['topMargin','bottomMargin','leftMargin','rightMargin'];
 const flags=['centerHorizontally','centerVertically','printGridlines','printHeadings','blackAndWhite'];
 const props=['paperSize','orientation',...margins,'zoom',...flags,'printOrder'];
-const ranges=['area','titleRows','titleColumns'];
+const hfKeys=['leftHeader','centerHeader','rightHeader','leftFooter','centerFooter','rightFooter'];
+const ranges=['area','titleRows','titleColumns','headerFooter'];
 const eq=(a,b)=>typeof a==='number'&&typeof b==='number'?Math.abs(a-b)<.3:JSON.stringify(a)===JSON.stringify(b);
 const same=(a,b,keys)=>keys.every(k=>eq(a[k],b[k]));
 const sheetKey=['id','name'];
@@ -22,10 +23,10 @@ function validSnapshot(s){return s.id&&typeof s.paperSize==='string'&&['Portrait
 async function readExcel(c,ws=c.workbook.worksheets.getActiveWorksheet()){
  const p=ws.pageLayout;ws.load('id,name');p.load(props.join(','));
  const area=p.getPrintAreaOrNullObject(),r=p.getPrintTitleRowsOrNullObject(),cl=p.getPrintTitleColumnsOrNullObject();
- area.load('areaCount');r.load('rowIndex,rowCount');cl.load('columnIndex,columnCount');await c.sync();
+ area.load('areaCount');r.load('rowIndex,rowCount');cl.load('columnIndex,columnCount');const hf=p.headersFooters;if(hf){hf.load('state');hf.defaultForAllPages.load(hfKeys.join(','));}await c.sync();
  let addresses=null;
  if(!area.isNullObject){const ar=area.areas;ar.load('items/address');await c.sync();addresses=ar.items.map(x=>local(x.address)).sort();if(!addresses.length)throw Error('Không đọc được vùng in hiện tại.');}
- const s={id:ws.id,name:ws.name,...Object.fromEntries(props.map(k=>[k,p[k]])),zoom:PrintHelper.zoom(p.zoom),area:addresses,titleRows:titleValue(r,'titleRows'),titleColumns:titleValue(cl,'titleColumns')};
+ const s={id:ws.id,name:ws.name,...Object.fromEntries(props.map(k=>[k,p[k]])),zoom:PrintHelper.zoom(p.zoom),area:addresses,titleRows:titleValue(r,'titleRows'),titleColumns:titleValue(cl,'titleColumns'),headerFooter:hf?{state:hf.state,...Object.fromEntries(hfKeys.map(k=>[k,hf.defaultForAllPages[k]]))}:null};
  if(!validSnapshot(s))throw Error('Không đọc được đầy đủ thiết lập in.');return {ws,p,s};
 }
 function titleTarget(mode,value,kind){
@@ -46,13 +47,15 @@ function targetExcel(before,o,area){
  if(o.printOrder&&o.printOrder!=='keep'){if(!['DownThenOver','OverThenDown'].includes(o.printOrder))throw Error('Thứ tự in không hợp lệ.');next.printOrder=o.printOrder;}
  if(area!==undefined)next.area=area;
  for(const k of ['titleRows','titleColumns']){const v=titleTarget(o[k+'Mode'],o[k],k);if(v!==undefined)next[k]=v;}
+ if(o.hfMode==='set'){const hf=before.headerFooter,k=o.hfField;if(!hf||hf.state!=='Default'||!hfKeys.includes(k)||typeof hf[k]!=='string')throw Error('Chỉ sửa đầu/chân trang dạng mặc định, không sửa cấu hình trang đầu/chẵn/lẻ riêng.');if(/&(?:G|\[Picture\])/i.test(hf[k]))throw Error('Vị trí có ảnh; giữ nguyên để bảo vệ ảnh.');const text=String(o.hfText??'');if(text.length>200||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(text)||/&(?:G|\[Picture\])/i.test(text))throw Error('Nội dung đầu/chân trang không hợp lệ.');next.headerFooter={...hf,[k]:text};}
  return next;
 }
-function queue(p,s,keys){
+function queue(p,s,keys,previous=null){
  for(const k of props)if(keys.includes(k))p[k]=s[k];
  if(keys.includes('area'))p.setPrintArea(s.area?s.area.join(','):'');
  if(keys.includes('titleRows'))p.setPrintTitleRows(s.titleRows||'');
  if(keys.includes('titleColumns'))p.setPrintTitleColumns(s.titleColumns||'');
+ if(keys.includes('headerFooter')){const hf=p.headersFooters.defaultForAllPages;for(const k of hfKeys){if(typeof s.headerFooter[k]!=='string')throw Error('Không đọc được đầu/chân trang.');if(!previous||!eq(previous.headerFooter?.[k],s.headerFooter[k]))hf[k]=s.headerFooter[k];}}
 }
 const all=[...props,...ranges];
 async function applyExcel(c,o,confirm,loaded){
@@ -73,10 +76,10 @@ async function applyExcel(c,o,confirm,loaded){
  const fresh=await readExcel(c);if(!same(before,fresh.s,[...sheetKey,...all]))throw Error('Thiết lập đã thay đổi. Đọc lại trước khi áp dụng.');
  let after;
  try{
-   queue(fresh.p,next,keys);await c.sync();after=(await readExcel(c)).s;
+   queue(fresh.p,next,keys,before);await c.sync();after=(await readExcel(c)).s;
    if(!same(after,before,sheetKey)||!same(after,next,all))throw Error('Thiết lập đọc lại chưa khớp.');
  }catch(e){
-   try{const current=await readExcel(c);if(!same(current.s,before,sheetKey))throw Error('Sheet khác');const changed=all.filter(k=>!eq(current.s[k],before[k]));if(changed.includes('zoom')&&!before.zoom)throw Error('Scale cũ không xác định');queue(current.p,before,changed);await c.sync();const restored=(await readExcel(c)).s;if(!same(restored,before,[...sheetKey,...all]))throw Error('Chưa khớp');}
+   try{const current=await readExcel(c);if(!same(current.s,before,sheetKey))throw Error('Sheet khác');const changed=all.filter(k=>!eq(current.s[k],before[k]));if(changed.includes('zoom')&&!before.zoom)throw Error('Scale cũ không xác định');queue(current.p,before,changed,current.s);await c.sync();const restored=(await readExcel(c)).s;if(!same(restored,before,[...sheetKey,...all]))throw Error('Chưa khớp');}
    catch(_){throw Error('Áp dụng lỗi; chưa xác minh được khôi phục. Kiểm tra Ctrl+P trước khi lưu. '+e.message);}
    throw Error('Áp dụng lỗi; đã khôi phục thiết lập trước đó. '+e.message);
  }
@@ -89,7 +92,7 @@ async function restoreExcel(c,confirm){
  if(!same(current.s,u.after,[...sheetKey,...all]))throw Error('Sheet hoặc thiết lập đã thay đổi sau khi áp dụng; không ghi đè.');
  if(!await confirm('Khôi phục thiết lập in trước đó của '+u.before.name+'?'))return {message:'Đã hủy.',state:current.s};
  current=await readExcel(c);if(!same(current.s,u.after,[...sheetKey,...all]))throw Error('Thiết lập đã thay đổi.');
- try{queue(current.p,u.before,u.keys);await c.sync();const restored=(await readExcel(c)).s;if(!same(restored,u.before,[...sheetKey,...all]))throw Error('Kết quả chưa khớp.');undo=null;return {message:'Đã xác minh khôi phục thiết lập in.',state:restored};}
+ try{queue(current.p,u.before,u.keys,current.s);await c.sync();const restored=(await readExcel(c)).s;if(!same(restored,u.before,[...sheetKey,...all]))throw Error('Kết quả chưa khớp.');undo=null;return {message:'Đã xác minh khôi phục thiết lập in.',state:restored};}
  catch(e){throw Error('Chưa xác minh được khôi phục. Kiểm tra Ctrl+P. '+e.message);}
 }
 
@@ -121,7 +124,7 @@ async function batchArea(c,ws,o){
  if(o.area==='used'){const range=ws.getUsedRangeOrNullObject(true);range.load('address');await c.sync();if(range.isNullObject)throw Error('Sheet không có dữ liệu: '+ws.name+'. Chọn giữ vùng in hoặc bỏ sheet này.');return [PrintHelper.normalizeAddress(local(range.address))];}
  throw Error('Vùng in không hợp lệ.');
 }
-function batchOptions(o){const next={...o};if(!o.batchAdvanced)for(const k of ['printGridlines','printHeadings','blackAndWhite','printOrder'])delete next[k];return next;}
+function batchOptions(o){const next={...o};if(!o.batchAdvanced)next.hfMode='keep';if(!o.batchAdvanced)for(const k of ['printGridlines','printHeadings','blackAndWhite','printOrder'])delete next[k];return next;}
 const fullKeys=[...sheetKey,...all];
 async function rollbackBatch(c,attempted,restoreTo='before'){
  const failures=[];
@@ -130,7 +133,7 @@ async function rollbackBatch(c,attempted,restoreTo='before'){
      const current=await readTarget(c,item.before),target=item[restoreTo];
      const keys=all.filter(k=>!eq(current.s[k],target[k]));
      if(keys.includes('zoom')&&!target.zoom)throw Error('Scale không xác định.');
-     queue(current.p,target,keys);await c.sync();
+     queue(current.p,target,keys,current.s);await c.sync();
      const check=await readTarget(c,item.before);if(!same(check.s,target,fullKeys))throw Error('Chưa khớp.');
    }catch(e){failures.push(item.before.name);}
  }
@@ -163,7 +166,7 @@ async function applyBatch(c,o,confirm,loaded,scope,ids,expectedList){
    for(const item of changed){
      const fresh=await readTarget(c,item.before);
      if(!same(fresh.s,item.before,fullKeys))throw Error('Thiết lập đã đổi: '+item.before.name);
-     attempted.push(item);queue(fresh.p,item.next,item.keys);await c.sync();
+     attempted.push(item);queue(fresh.p,item.next,item.keys,fresh.s);await c.sync();
      item.after=(await readTarget(c,item.before)).s;
      if(!same(item.after,item.next,fullKeys))throw Error('Thiết lập chưa khớp: '+item.before.name);
    }
@@ -186,7 +189,7 @@ async function restoreBatch(c,confirm){
    for(const item of saved){
      const current=await readTarget(c,item.before);
      if(!same(current.s,item.after,fullKeys))throw Error('Thiết lập đã thay đổi: '+item.before.name);
-     attempted.push(item);queue(current.p,item.before,item.keys);await c.sync();
+     attempted.push(item);queue(current.p,item.before,item.keys,current.s);await c.sync();
      if(!same((await readTarget(c,item.before)).s,item.before,fullKeys))throw Error('Chưa khớp: '+item.before.name);
    }
  }catch(e){
