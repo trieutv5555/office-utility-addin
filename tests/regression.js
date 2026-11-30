@@ -102,3 +102,30 @@ async function testPageSetup(S){
  return n;
 }
 const PS=new Function('PrintHelper','PrintTools',read('page-setup.js')+'\nreturn PageSetup;')(H,P);testPageSetup(PS).then(n=>assert.equal(n,13)).catch(e=>{console.error(e);process.exitCode=1});
+
+async function testBatchSetup(S){
+ const fields={paperSize:'A4',orientation:'Portrait',topMargin:30,bottomMargin:30,leftMargin:30,rightMargin:30,zoom:{scale:85},centerHorizontally:false,centerVertically:false,printGridlines:false,printHeadings:false,blackAndWhite:false,printOrder:'DownThenOver'};
+ function sheet(id,visibility,initialArea,used){
+  let area=initialArea?[initialArea]:null,row='7:7',col=null;
+  const nullRange=()=>({isNullObject:true,load(){}});
+  const p={...fields,load(){},getPrintAreaOrNullObject(){return area?{isNullObject:false,load(){},areas:{load(){},items:area.map(address=>({address:id+'!'+address}))}}:nullRange()},getPrintTitleRowsOrNullObject(){return row?{isNullObject:false,rowIndex:6,rowCount:1,load(){}}:nullRange()},getPrintTitleColumnsOrNullObject(){return nullRange()},setPrintArea(v){area=v?v.split(','):null},setPrintTitleRows(v){row=v||null},setPrintTitleColumns(v){col=v||null}};
+  return {id,name:id,visibility,pageLayout:p,load(){},getUsedRangeOrNullObject(){return used?{address:id+'!'+used,load(){}}:nullRange()},get area(){return area}};
+ }
+ const A=sheet('A','Visible','A1:P35','A1:P40'),B=sheet('B','Visible','A1:P59','A1:P60'),C=sheet('C','Hidden','A1:D10','A1:D20');
+ const sheets={items:[A,B,C],load(){},getActiveWorksheet(){return A},getItem(id){const x=this.items.find(s=>s.id===id);if(!x)throw Error('missing');return x}};
+ const c={workbook:{worksheets:sheets},sync:async()=>{}};
+ const o={paper:'keep',orientation:'Landscape',marginPreset:'keep',zoom:'keep',area:'keep',titleRowsMode:'keep',titleColumnsMode:'keep',printGridlines:true,batchAdvanced:false};
+ const read=async()=> (await S.readExcel(c)).s;let n=0;const ck=v=>{if(!v)throw Error('Batch '+n);n++;};const reject=async f=>{try{await f();return false}catch(_){return true}};
+ let s=await read();ck((await S.listSheets(c)).length===3);
+ const cancel=await S.applyBatch(c,o,async()=>false,s,'all',[],['A','B']);ck(cancel.message==='Đã hủy.'&&A.pageLayout.orientation==='Portrait');
+ await S.applyBatch(c,o,async()=>true,s,'all',[],['A','B']);ck(A.pageLayout.orientation==='Landscape'&&B.pageLayout.orientation==='Landscape');ck(C.pageLayout.orientation==='Portrait');ck(A.area[0]==='A1:P35'&&B.area[0]==='A1:P59');ck(!A.pageLayout.printGridlines&&!B.pageLayout.printGridlines);
+ await S.restoreExcel(c,async()=>true);ck(A.pageLayout.orientation==='Portrait'&&B.pageLayout.orientation==='Portrait');
+ s=await read();await S.applyBatch(c,{...o,area:'used',batchAdvanced:true},async()=>true,s,'selected',['B'],[]);ck(A.area[0]==='A1:P35'&&B.area[0]==='A1:P60'&&B.pageLayout.printGridlines);await S.restoreExcel(c,async()=>true);ck(B.area[0]==='A1:P59'&&!B.pageLayout.printGridlines);
+ ck(await reject(()=>S.applyBatch(c,o,async()=>true,s,'selected',['C'],[])));ck(await reject(()=>S.applyBatch(c,o,async()=>true,s,'selected',[],[])));ck(await reject(()=>S.applyBatch(c,{...o,area:'selection'},async()=>true,s,'all',[],['A','B'])));ck(await reject(()=>S.applyBatch(c,o,async()=>true,s,'all',[],['A'])));
+ const old=B.pageLayout.setPrintArea;B.pageLayout.setPrintArea=function(v){if(v==='A1:P60')throw Error('mock failure');old.call(this,v);};
+ ck(await reject(()=>S.applyBatch(c,{...o,area:'used'},async()=>true,s,'all',[],['A','B'])));ck(A.area[0]==='A1:P35'&&B.area[0]==='A1:P59'&&A.pageLayout.orientation==='Portrait'&&B.pageLayout.orientation==='Portrait');
+ B.pageLayout.setPrintArea=old;
+ await S.applyBatch(c,o,async()=>true,s,'all',[],['A','B']);B.pageLayout.topMargin=40;ck(await reject(()=>S.restoreExcel(c,async()=>true)));ck(A.pageLayout.orientation==='Landscape');B.pageLayout.topMargin=30;await S.restoreExcel(c,async()=>true);ck(B.pageLayout.orientation==='Portrait');
+ return n;
+}
+const BPS=new Function('PrintHelper','PrintTools',read('page-setup.js')+'\nreturn PageSetup;')(H,P);testBatchSetup(BPS).then(n=>assert.equal(n,18)).catch(e=>{console.error(e);process.exitCode=1});

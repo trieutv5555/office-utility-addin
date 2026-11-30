@@ -7,7 +7,7 @@ const ranges=['area','titleRows','titleColumns'];
 const eq=(a,b)=>typeof a==='number'&&typeof b==='number'?Math.abs(a-b)<.3:JSON.stringify(a)===JSON.stringify(b);
 const same=(a,b,keys)=>keys.every(k=>eq(a[k],b[k]));
 const sheetKey=['id','name'];
-let undo=null;
+let undo=null,batchUndo=null;
 function local(address){return String(address).split('!').pop().replace(/\$/g,'').toUpperCase();}
 function titleColumnsAddress(v){
  const m=/^\$?([A-Z]{1,3})(?:\s*:\s*\$?([A-Z]{1,3}))?$/.exec(String(v??'').trim().toUpperCase());
@@ -19,8 +19,8 @@ function titleColumnsAddress(v){
 function column(n){let s='';for(n++;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;}
 function titleValue(r,kind){if(r.isNullObject)return null;return kind==='titleRows'?String(r.rowIndex+1)+':'+String(r.rowIndex+r.rowCount):column(r.columnIndex)+':'+column(r.columnIndex+r.columnCount-1);}
 function validSnapshot(s){return s.id&&typeof s.paperSize==='string'&&['Portrait','Landscape'].includes(s.orientation)&&margins.every(k=>Number.isFinite(s[k])&&s[k]>=0)&&flags.every(k=>typeof s[k]==='boolean')&&['DownThenOver','OverThenDown'].includes(s.printOrder);}
-async function readExcel(c){
- const ws=c.workbook.worksheets.getActiveWorksheet(),p=ws.pageLayout;ws.load('id,name');p.load(props.join(','));
+async function readExcel(c,ws=c.workbook.worksheets.getActiveWorksheet()){
+ const p=ws.pageLayout;ws.load('id,name');p.load(props.join(','));
  const area=p.getPrintAreaOrNullObject(),r=p.getPrintTitleRowsOrNullObject(),cl=p.getPrintTitleColumnsOrNullObject();
  area.load('areaCount');r.load('rowIndex,rowCount');cl.load('columnIndex,columnCount');await c.sync();
  let addresses=null;
@@ -80,9 +80,10 @@ async function applyExcel(c,o,confirm,loaded){
    catch(_){throw Error('Áp dụng lỗi; chưa xác minh được khôi phục. Kiểm tra Ctrl+P trước khi lưu. '+e.message);}
    throw Error('Áp dụng lỗi; đã khôi phục thiết lập trước đó. '+e.message);
  }
- undo={before,after,keys};return {message:'Đã xác minh '+keys.length+' thông số. Kiểm tra Ctrl+P.',state:after};
+ batchUndo=null;undo={before,after,keys};return {message:'Đã xác minh '+keys.length+' thông số. Kiểm tra Ctrl+P.',state:after};
 }
 async function restoreExcel(c,confirm){
+ if(batchUndo)return restoreBatch(c,confirm);
  if(!undo)throw Error('Chưa có lần áp dụng để khôi phục trong phiên.');
  const u=undo;let current=await readExcel(c);
  if(!same(current.s,u.after,[...sheetKey,...all]))throw Error('Sheet hoặc thiết lập đã thay đổi sau khi áp dụng; không ghi đè.');
@@ -91,5 +92,109 @@ async function restoreExcel(c,confirm){
  try{queue(current.p,u.before,u.keys);await c.sync();const restored=(await readExcel(c)).s;if(!same(restored,u.before,[...sheetKey,...all]))throw Error('Kết quả chưa khớp.');undo=null;return {message:'Đã xác minh khôi phục thiết lập in.',state:restored};}
  catch(e){throw Error('Chưa xác minh được khôi phục. Kiểm tra Ctrl+P. '+e.message);}
 }
-return {readExcel,applyExcel,restoreExcel,titleColumnsAddress,targetExcel};
+
+async function listSheets(c){
+ const collection=c.workbook.worksheets;collection.load('items/id,items/name,items/visibility');await c.sync();
+ return collection.items.map(ws=>({id:ws.id,name:ws.name,visibility:ws.visibility}));
+}
+async function resolveTargets(c,scope,ids,expectedList){
+ const list=await listSheets(c);
+ const visible=list.filter(x=>x.visibility==='Visible');
+ if(!['selected','all'].includes(scope))throw Error('Phạm vi nhiều sheet không hợp lệ.');
+ const requested=scope==='all'?visible.map(x=>x.id):[...new Set(ids||[])];
+ if(scope==='all'&&expectedList&&JSON.stringify(visible.map(x=>x.id).sort())!==JSON.stringify(expectedList.slice().sort()))throw Error('Danh sách sheet đã thay đổi. Đọc lại thiết lập.');
+ if(!requested.length)throw Error('Chọn ít nhất một sheet.');
+ if(requested.length>100)throw Error('Mỗi lần áp dụng tối đa 100 sheet.');
+ if(requested.some(id=>!visible.some(x=>x.id===id)))throw Error('Có sheet đã bị ẩn hoặc xóa. Đọc lại danh sách.');
+ return visible.filter(x=>requested.includes(x.id));
+}
+async function readTarget(c,item){
+ const ws=c.workbook.worksheets.getItem(item.id);ws.load('visibility');const data=await readExcel(c,ws);
+ if(ws.visibility!=='Visible'||data.s.id!==item.id||data.s.name!==item.name)throw Error('Sheet '+item.name+' đã thay đổi hoặc bị ẩn.');
+ return data;
+}
+async function batchArea(c,ws,o){
+ if(o.area==='keep')return undefined;
+ if(o.area==='clear')return null;
+ if(o.area==='selection')throw Error('Vùng đang chọn chỉ dùng cho sheet hiện tại.');
+ if(o.area==='manual'){if(!o.areaAddress)throw Error('Nhập đủ địa chỉ vùng in.');return [PrintHelper.normalizeAddress(o.areaAddress)];}
+ if(o.area==='used'){const range=ws.getUsedRangeOrNullObject(true);range.load('address');await c.sync();if(range.isNullObject)throw Error('Sheet không có dữ liệu: '+ws.name+'. Chọn giữ vùng in hoặc bỏ sheet này.');return [PrintHelper.normalizeAddress(local(range.address))];}
+ throw Error('Vùng in không hợp lệ.');
+}
+function batchOptions(o){const next={...o};if(!o.batchAdvanced)for(const k of ['printGridlines','printHeadings','blackAndWhite','printOrder'])delete next[k];return next;}
+const fullKeys=[...sheetKey,...all];
+async function rollbackBatch(c,attempted,restoreTo='before'){
+ const failures=[];
+ for(const item of attempted.slice().reverse()){
+   try{
+     const current=await readTarget(c,item.before),target=item[restoreTo];
+     const keys=all.filter(k=>!eq(current.s[k],target[k]));
+     if(keys.includes('zoom')&&!target.zoom)throw Error('Scale không xác định.');
+     queue(current.p,target,keys);await c.sync();
+     const check=await readTarget(c,item.before);if(!same(check.s,target,fullKeys))throw Error('Chưa khớp.');
+   }catch(e){failures.push(item.before.name);}
+ }
+ return failures;
+}
+async function applyBatch(c,o,confirm,loaded,scope,ids,expectedList){
+ const source=(await readExcel(c)).s;if(!loaded||!same(source,loaded,fullKeys))throw Error('Sheet nguồn hoặc thiết lập đã đổi. Đọc lại trước khi áp dụng.');
+ const targets=await resolveTargets(c,scope,ids,expectedList),options=batchOptions(o),plans=[];
+ for(const item of targets){
+   const data=await readTarget(c,item),before=data.s;
+   const area=await batchArea(c,data.ws,options),next=targetExcel(before,options,area);
+   const keys=all.filter(k=>!eq(before[k],next[k]));
+   plans.push({before,next,keys});
+ }
+ const changed=plans.filter(x=>x.keys.length);
+ if(!changed.length)return {message:'Không có thay đổi trên '+targets.length+' sheet.',state:source};
+ const names=changed.map(x=>x.before.name).join(', ');
+ const areaNote=options.area==='keep'?'Giữ vùng in riêng của từng sheet.':options.area==='used'?'Tự xác định vùng có dữ liệu riêng mỗi sheet.':options.area==='manual'?'Dùng cùng địa chỉ vùng in '+options.areaAddress+' cho tất cả sheet đã chọn.': 'Xóa vùng in của các sheet đã chọn.';
+ if(!await confirm('Áp dụng cho '+changed.length+'/'+targets.length+' sheet: '+names+'. '+areaNote+' Không sửa dữ liệu hoặc kích thước hàng/cột.'))return {message:'Đã hủy.',state:source};
+ const refreshed=await resolveTargets(c,scope,ids,expectedList);
+ if(JSON.stringify(refreshed)!==JSON.stringify(targets))throw Error('Danh sách sheet đã thay đổi.');
+ if(!same((await readExcel(c)).s,source,fullKeys))throw Error('Sheet nguồn đã thay đổi.');
+ for(const item of plans){
+   const fresh=await readTarget(c,item.before);
+   if(!same(fresh.s,item.before,fullKeys))throw Error('Thiết lập đã thay đổi: '+item.before.name+'.');
+   if(options.area==='used'&&!eq(await batchArea(c,fresh.ws,options),item.next.area))throw Error('Vùng dữ liệu đã đổi: '+item.before.name+'.');
+ }
+ const attempted=[];
+ try{
+   for(const item of changed){
+     const fresh=await readTarget(c,item.before);
+     if(!same(fresh.s,item.before,fullKeys))throw Error('Thiết lập đã đổi: '+item.before.name);
+     attempted.push(item);queue(fresh.p,item.next,item.keys);await c.sync();
+     item.after=(await readTarget(c,item.before)).s;
+     if(!same(item.after,item.next,fullKeys))throw Error('Thiết lập chưa khớp: '+item.before.name);
+   }
+ }catch(e){
+   const failed=await rollbackBatch(c,attempted);
+   if(failed.length)throw Error('Chưa xác minh được khôi phục: '+failed.join(', ')+'. Kiểm tra trước khi lưu. '+e.message);
+   throw Error('Áp dụng lỗi; đã khôi phục '+attempted.length+' sheet đã thao tác. '+e.message);
+ }
+ undo=null;batchUndo=changed;
+ return {message:'Đã xác minh '+changed.length+'/'+targets.length+' sheet; '+(targets.length-changed.length)+' sheet không cần đổi. Kiểm tra Ctrl+P.',state:(await readExcel(c)).s};
+}
+async function restoreBatch(c,confirm){
+ const saved=batchUndo;
+ if(!saved)throw Error('Chưa có thiết lập để khôi phục.');
+ for(const item of saved){const current=await readTarget(c,item.before);if(!same(current.s,item.after,fullKeys))throw Error('Sheet '+item.before.name+' đã thay đổi sau áp dụng; không ghi đè.');}
+ if(!await confirm('Khôi phục thiết lập in của '+saved.length+' sheet: '+saved.map(x=>x.before.name).join(', ')+'?'))return {message:'Đã hủy.',state:(await readExcel(c)).s};
+ for(const item of saved){const current=await readTarget(c,item.before);if(!same(current.s,item.after,fullKeys))throw Error('Thiết lập đã thay đổi: '+item.before.name);}
+ const attempted=[];
+ try{
+   for(const item of saved){
+     const current=await readTarget(c,item.before);
+     if(!same(current.s,item.after,fullKeys))throw Error('Thiết lập đã thay đổi: '+item.before.name);
+     attempted.push(item);queue(current.p,item.before,item.keys);await c.sync();
+     if(!same((await readTarget(c,item.before)).s,item.before,fullKeys))throw Error('Chưa khớp: '+item.before.name);
+   }
+ }catch(e){
+   const failures=await rollbackBatch(c,attempted,'after');
+   throw Error((failures.length?'Khôi phục chưa xác minh: '+failures.join(', '):'Khôi phục lỗi; đã trả các sheet về trạng thái sau áp dụng')+'. '+e.message);
+ }
+ batchUndo=null;return {message:'Đã khôi phục '+saved.length+' sheet.',state:(await readExcel(c)).s};
+}
+
+return {readExcel,applyExcel,restoreExcel,titleColumnsAddress,targetExcel,listSheets,applyBatch};
 })();
