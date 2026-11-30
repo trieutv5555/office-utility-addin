@@ -84,7 +84,13 @@ async function excel(c,o,supports,confirm){
  const m=validate(o),z=zoomOptions(o.zoom,o.scale),titles=titleRowsAddress(o.titleRows);
  if(!['keep','used','selection','manual'].includes(o.area))throw Error('Vùng in không hợp lệ.');
  const ws=c.workbook.worksheets.getActiveWorksheet();ws.load('name');
- let range=null;if(o.area==='used')range=ws.getUsedRangeOrNullObject(true);if(o.area==='selection')range=c.workbook.getSelectedRange();if(o.area==='manual')range=ws.getRange(PrintHelper.normalizeAddress(o.areaAddress));
+ let range=null;if(o.area==='used')range=ws.getUsedRangeOrNullObject(true);if(o.area==='selection')range=c.workbook.getSelectedRange();if(o.area==='manual'){
+   if(o.areaAddress)range=ws.getRange(PrintHelper.normalizeAddress(o.areaAddress));
+   else{
+     const existing=ws.pageLayout.getPrintAreaOrNullObject();existing.load('areaCount');await c.sync();
+     if(existing.isNullObject)range=ws.getUsedRangeOrNullObject(true);
+   }
+ }
  if(range)range.load('address');await c.sync();
  if(range&&range.isNullObject)throw Error('Sheet không có dữ liệu để đặt vùng in.');
  if(!await confirm('Áp dụng thiết lập in cho sheet '+ws.name+(range?' — vùng in '+range.address:' — giữ vùng in hiện tại')+(titles?' — lặp hàng '+titles.replace(/\$/g,''):'')+'? Không đổi dữ liệu.'))return 'Đã huỷ.';

@@ -31,14 +31,17 @@ function nav(view){
 }
 const ACTIONS={'xl-gps':()=>GPS.run(),'xl-gps-toggle':()=>GPS.toggleSettings(),'xl-gps-add':()=>GPS.add(),'xl-gps-reset':()=>GPS.resetDefaults(),'xl-gps-save':()=>GPS.save(),'xl-gps-clear':()=>GPS.clear(),
 'g-word-autofit':()=>Word.run(c=>PrintTools.autoFitTables(c,val('g-fit-scope'),val('g-fit-mode'),supports,officeConfirm,checked('g-fit-normalize'))),
-'print-apply':()=>{const o={paper:val('print-paper'),orientation:val('print-orientation'),margins:Object.fromEntries(['top','bottom','left','right'].map(k=>[k,val('print-'+k)])),zoom:val('print-zoom'),scale:val('print-scale'),area:val('print-area'),areaAddress:val('setup-area-address'),titleRows:val('print-title-rows'),horizontal:checked('print-horizontal'),vertical:checked('print-vertical'),fit:checked('print-word-fit')};return HOST==='Excel'?Excel.run(c=>PrintTools.excel(c,o,supports,officeConfirm)):Word.run(c=>PrintTools.word(c,o,supports,officeConfirm));}};
+'print-apply':()=>{const o={paper:val('print-paper'),orientation:val('print-orientation'),margins:Object.fromEntries(['top','bottom','left','right'].map(k=>[k,val('print-'+k)])),zoom:val('print-zoom'),scale:val('print-scale'),area:val('print-area'),areaAddress:val('print-area')==='manual'?quickAddress('setup'):null,titleRows:val('print-title-rows'),horizontal:checked('print-horizontal'),vertical:checked('print-vertical'),fit:checked('print-word-fit')};return HOST==='Excel'?Excel.run(c=>PrintTools.excel(c,o,supports,officeConfirm)):Word.run(c=>PrintTools.word(c,o,supports,officeConfirm));}};
 
 function requirePrint(){if(!supports('ExcelApi','1.9'))throw Error('Cần ExcelApi 1.9.');}
+function quickAddress(prefix){
+ const from=val(prefix+'-from').trim(),to=val(prefix+'-to').trim();
+ return to||(from&&from.toUpperCase()!=='A1')?PrintHelper.joinAddress(from,to):null;
+}
 ACTIONS['print-quick']=async()=>{
  requirePrint();
- const from=val('print-from').trim(),to=val('print-to').trim();
  const direction=val('quick-orientation');
- const manual=to||(from&&from.toUpperCase()!=='A1')?PrintHelper.joinAddress(from,to):null;
+ const manual=quickAddress('print');
  return Excel.run(async c=>{
    const preview=await PrintHelper.analyze(c,manual,'balanced','auto',null,direction);
    const ids=preview.p.changes.map(change=>change.id);
@@ -46,7 +49,7 @@ ACTIONS['print-quick']=async()=>{
    if(preview.warnings?.length)throw Error('Vùng in cắt qua ô gộp '+preview.warnings[0]+'. Hãy mở rộng vùng in.');
    const current=PrintHelper.estimate(preview.baseline,preview.baseline);
    const proposed=PrintHelper.estimate(preview.a,PrintHelper.target(preview.a,preview.p,ids));
-   if(!proposed||proposed.scale<65||(direction==='auto'&&current&&current.wide===1&&preview.a.address===preview.baseline.address&&proposed.scale<current.scale-3)){
+   if(!proposed||proposed.scale<65||(direction==='auto'&&current&&current.wide===1&&preview.a.address===preview.baseline.address&&proposed.scale<current.scale-(current.tall===2&&proposed.tall===1?5:3))){
      throw Error('Tỷ lệ in chưa phù hợp để áp dụng tự động. Có thể chỉnh trong Thiết lập trang in.');
    }
    return PrintHelper.apply(c,preview,ids);

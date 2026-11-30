@@ -72,3 +72,8 @@ const longReport={...sample,width:400,height:1470,paperSize:'A4',orientation:'Po
 assert.equal(H.estimate(longReport,longReport).tall,2);
 assert.equal(H.estimate({...longReport,titleHeight:100},longReport).tall,3);
 assert.match(read('taskpane.html'),/id="print-from" value="A1"/);
+const smallSpill={...sample,width:700,height:560,margins:[30,30,30,30],zoom:{scale:100},orientation:'Landscape',paperSize:'A4'};
+const onePage=H.recommend(smallSpill,'balanced','auto','Landscape').best;
+assert.equal(onePage.estimate.tall,1);
+assert.ok(onePage.estimate.scale>=95);
+assert.equal(H.recommend({...smallSpill,height:742.5},'balanced','auto','Landscape').best.estimate.tall,2);

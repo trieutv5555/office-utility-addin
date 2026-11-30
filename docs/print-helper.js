@@ -72,6 +72,16 @@ function recommend(a,mode='balanced',profile='auto',direction='auto'){
    const existing=candidates.filter(x=>allowed(x)&&x.id==='current'&&x.estimate.wide===1&&x.estimate.tall<=best.estimate.tall).filter(x=>{const c=capacity(x);return c.s>=b.s-1e-9&&c.room>b.room+1;}).sort((x,y)=>y.estimate.scale-x.estimate.scale||capacity(y).room-capacity(x).room);
    if(existing.length){best=existing[0];keptMargins=true;}
  }
+ if(profile==='auto'&&a.zoom&&best.estimate.tall===2&&best.estimate.wide===1){
+   const baseline=best.estimate.scale;
+   const alternatives=candidates.filter(x=>allowed(x)&&x.orientation===best.orientation).map(x=>{
+     const height=(x.orientation==='Landscape'?21:29.7)*cm-x.margins[0]-x.margins[1];
+     const scale=Math.min(x.estimate.scale,Math.floor(100*height/(a.height+(a.firstExtra||0))));
+     return make(x.orientation,x.margins,x.id,x.label,{scale});
+   }).filter(x=>x.zoom.scale>=Math.max(65,baseline-5)&&x.estimate?.wide===1&&x.estimate.tall===1);
+   alternatives.sort((x,y)=>y.zoom.scale-x.zoom.scale||Number(sameMargins(y))-Number(sameMargins(x)));
+   if(alternatives.length)best=alternatives[0];
+ }
  const reason=keptMargins?'Giữ lề hiện tại: không giảm tỷ lệ, tăng khoảng trống theo chiều dọc.':profile!=='auto'?'Theo phương án lề bạn chọn.':mode==='preserve'?'Ưu tiên giữ lề nếu tỷ lệ gần tương đương.':mode==='economy'?'Ưu tiên diện tích in và số trang, không tự giảm lề dưới 1 cm.':'Cân bằng tỷ lệ, số trang, diện tích in và cấu hình lề.';
  return {portrait,landscape,best,current,options,reason};
 }
