@@ -1,4 +1,4 @@
-# Office Utility Add-in 2.2.12
+# Office Utility Add-in 2.2.13
 
 Hai tiện ích: kiểm tra hành trình GPS (Excel) và tối ưu trang in cơ bản (Excel, Word).
 
@@ -6,7 +6,7 @@ GPS giữ thuật toán và cấu hình cục bộ. In: khổ A4/A3/Letter/Legal
 
 Cài qua INSTALL_ADDIN.bat; kiểm thử `node tests/regression.js` (mô phỏng, chưa chạy Office thực tế).
 
-Thiết lập trang in Excel: nhập vùng từ A1 đến ô cuối, chọn hướng giấy và chế độ co giãn. Mở phần bổ sung để chỉnh lề và hàng tiêu đề lặp.
+Thiết lập trang in Excel: nhập vùng từ A1 đến ô cuối, chọn hướng giấy và chế độ co giãn. Nhập hàng tiêu đề lặp ngay dưới vùng in. Chọn lề Tùy chỉnh để nhập kích thước từng cạnh.
 
 Cập nhật: phiên bản trong HTML và version.json phải trùng, tăng query asset mỗi lần phát hành. Add-in kiểm tra bản mới khi mở và mỗi 2 phút khi hiển thị. Bấm Tải bản mới hoặc Tải lại để mở URL mới, không xóa cache Office. Bản trước 2.1.6 cần tải lại/xóa cache một lần để nhận cơ chế này. Không tự tải lại khi thao tác đang chạy.
 
