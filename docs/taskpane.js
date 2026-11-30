@@ -50,6 +50,7 @@ function refreshEstimate(){
  const reduction=result.proposal;
  wrap.hidden=!reduction;if(!reduction)cb.checked=false;
  $('#print-reduce-status').textContent=reduction?'Có khả năng thu gọn hàng để giảm trang thừa.':'Dồn trang: '+result.reason+(!canManual&&e?.tall===1?' Bỏ chọn các thay đổi thiết lập in để thử theo Ctrl+P hiện tại.':'');
+ $('#print-reduce-diagnostics').textContent=PrintHelper.reductionStats(analysis.reduction);
  if(reduction)$('#print-reduce-info').textContent='Phần tràn '+(tail?'theo số hàng đã nhập':'ước tính')+': '+reduction.overflow+'%. '+reduction.rows+' hàng có thể đo AutoFit; cần giảm khoảng '+Math.ceil(reduction.need)+' pt tổng cộng. Tối đa 15% mỗi hàng; không giảm Scale. Nếu không đủ khoảng trống, tự khôi phục hàng.';
  $('#print-estimate').textContent=e?(before?'Hiện tại '+before.scale+'% → ':'')+'Dự kiến '+e.scale+'%, '+e.wide+' trang ngang, '+(reduction&&cb.checked?(tail?'thử dồn 2 → 1 trang theo Ctrl+P':'2 → 1 trang dọc (nếu AutoFit đủ an toàn)'):e.tall+' trang dọc')+'. Tận dụng chiều rộng vùng in: '+e.utilization+'%.'+(before&&e.scale<before.scale?' Cảnh báo: tỷ lệ giảm.':'')+(e.scale<65?' Cảnh báo chữ nhỏ: cân nhắc thu gọn cột thủ công hoặc chia trang ngang.':''):'Không đủ dữ liệu ước tính với tỷ lệ hiện tại; tỷ lệ A4 đề xuất chỉ để tham khảo.';
 }

@@ -55,7 +55,20 @@ function recommend(a,mode='balanced',profile='auto'){
    const existing=make(a.orientation,a.margins,'current','Lề hiện tại');
    if(existing.estimate&&existing.estimate.scale>best.estimate.scale&&existing.estimate.tall<=best.estimate.tall){best=existing;best.score=score(best);}
  }
- const reason=profile!=='auto'?'Theo phương án lề bạn chọn.':mode==='preserve'?'Ưu tiên giữ lề nếu tỷ lệ gần tương đương.':mode==='economy'?'Ưu tiên diện tích in và số trang, không tự giảm lề dưới 1 cm.':'Cân bằng tỷ lệ, số trang, diện tích in và cấu hình lề.';
+ // A current-margin candidate must not lose readability or increase pages.
+ // Compare remaining vertical room at actual (not rounded) print scale.
+ let keptMargins=false;
+ function capacity(x){
+   const l=x.orientation==='Landscape',w=(l?29.7:21)*cm-x.margins[2]-x.margins[3],h=(l?21:29.7)*cm-x.margins[0]-x.margins[1];
+   const z=x.zoom,s=z.scale>=10?z.scale/100:Math.min(1,z.horizontalFitToPages>0?w*z.horizontalFitToPages/a.width:Infinity,z.verticalFitToPages>0?h*z.verticalFitToPages/a.height:Infinity);
+   return {s,room:h/s};
+ }
+ if(profile==='auto'&&a.margins.every(m=>Number.isFinite(m)&&m>=0)){
+   const b=capacity(best);
+   const existing=candidates.filter(x=>x.id==='current'&&x.estimate.wide===1&&x.estimate.tall<=best.estimate.tall).filter(x=>{const c=capacity(x);return c.s>=b.s-1e-9&&c.room>b.room+1;}).sort((x,y)=>y.estimate.scale-x.estimate.scale||capacity(y).room-capacity(x).room);
+   if(existing.length){best=existing[0];keptMargins=true;}
+ }
+ const reason=keptMargins?'Giữ lề hiện tại: không giảm tỷ lệ, tăng khoảng trống theo chiều dọc.':profile!=='auto'?'Theo phương án lề bạn chọn.':mode==='preserve'?'Ưu tiên giữ lề nếu tỷ lệ gần tương đương.':mode==='economy'?'Ưu tiên diện tích in và số trang, không tự giảm lề dưới 1 cm.':'Cân bằng tỷ lệ, số trang, diện tích in và cấu hình lề.';
  return {portrait,landscape,best,current,options,reason};
 }
 function plan(a,requested=null,mode='balanced',profile='auto'){
@@ -169,13 +182,28 @@ function reductionTargets(rows,measured,need,scale){
  // Spread the reduction, never exceed 15% or the measured safe minimum.
  return candidates.map(r=>({...r,next:Math.max(r.min,Math.floor((r.old-r.room*need/room)*4)/4)}));
 }
-function safeRow(text,i,total,hidden,merged,bold,orientation,old){
- if(i<5||i>=total-5||hidden!==false||merged||bold===true||orientation!==0||!Number.isFinite(old)||old<12)return false;
+function rowReason(text,i,total,hidden,merged,bold,orientation,old){
+ if(hidden!==false)return 'Hàng ẩn';
+ if(i<5||i>=total-5)return '5 hàng đầu/cuối';
+ if(merged)return 'Có ô gộp';
+ if(!Number.isFinite(old)||old<12)return 'Chiều cao dưới 12 pt hoặc chưa xác định';
  const cells=text.filter(x=>String(x).trim()!=='');
- if(cells.length<3||cells.some(x=>/[\r\n]/.test(String(x))))return false;
- // Protect common report headings, totals and signature labels. First and last five rows are always protected.
- const plain=cells.join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
- return !/\b(tong|cong don|cong tien|thanh tien bang chu|ky ten|chu ky|kiem soat|ke toan|giam doc|nguoi lap|nguoi duyet|nguoi nhan|tai xe|lai xe|thu truong|tieu de|bao cao|thanh toan|ngay thang nam)\b/.test(plain);
+ if(cells.length<2)return 'Ít hơn 2 ô có nội dung';
+ if(cells.some(x=>/[\r\n]/.test(String(x))))return 'Có xuống dòng thủ công';
+ const plain=cells.map(x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().trim());
+ const headings=/^(stt|ngay di|ngay ve|gio di|gio ve|dia diem|km dau|km cuoi|km thuc te|so luong|don gia|thanh tien|tien an|ghi chu|noi dung|nguoi cung di|ve cau duong|tong cong)$/;
+ if(plain.filter(x=>headings.test(x)).length>=2)return 'Tiêu đề bảng';
+ if(plain.some(x=>/^(tong(?:\s|$)|cong don(?:\s|$)|cong tien(?:\s|$)|thanh tien bang chu|ky ten|chu ky|kiem soat|ke toan|(?:tong )?giam doc|nguoi lap|nguoi duyet|nguoi nhan|tai xe$|lai xe$|thu truong|tieu de|bao cao|thanh toan|ngay thang nam)/.test(x)))return 'Tiêu đề, tổng hoặc ký tên';
+ if(orientation!==0)return 'Chữ xoay hoặc chưa xác định';
+ // Bold is not itself a reason to exclude ordinary data; AutoFit measures the actual font.
+ return '';
+}
+function safeRow(...args){return rowReason(...args)==='';}
+function reductionStats(scan){
+ if(!Array.isArray(scan?.rows))return '';
+ const counts={};let eligible=0;
+ for(const r of scan.rows){if(r.eligible)eligible++;else{const k=r.reason||'Không đủ điều kiện';counts[k]=(counts[k]||0)+1;}}
+ return eligible+' / '+scan.rows.length+' hàng có thể đo AutoFit'+(Object.keys(counts).length?'. Bỏ qua: '+Object.entries(counts).map(([k,v])=>k+' '+v).join('; '):'')+'.';
 }
 async function scanReduction(c,ws,selected,chosen){
  // If any required layout metadata is unavailable, keep normal Fix Print Layout working.
@@ -196,18 +224,33 @@ async function scanReduction(c,ws,selected,chosen){
    if(ws.pageLayout.printHeadings)return {reason:'Đang in tiêu đề số hàng/chữ cột.'};
    const left=Math.min(used.columnIndex,selected.columnIndex),right=Math.max(used.columnIndex+used.columnCount,selected.columnIndex+selected.columnCount);
    if(right-left>150||chosen.rows*(right-left)>45000)return {reason:'Vùng dữ liệu toàn hàng quá lớn; không thể đo an toàn.'};
-   const full=ws.getRangeByIndexes(selected.rowIndex,left,chosen.rows,right-left);full.load('text');
+   const full=ws.getRangeByIndexes(selected.rowIndex,left,chosen.rows,right-left);full.load('text,formulas');
    if(typeof full.getMergedAreasOrNullObject!=='function')return {reason:'Excel chưa hỗ trợ kiểm tra ô gộp.'};
    const merged=full.getMergedAreasOrNullObject();merged.load('areaCount');
    const rr=[];
-   for(let i=0;i<chosen.rows;i++){const x=full.getRow(i);x.load('rowHidden');x.format.load('rowHeight,textOrientation');x.format.font.load('bold');rr.push(x);}
+   for(let i=0;i<chosen.rows;i++){const x=full.getRow(i);x.load('rowHidden');x.format.load('rowHeight,textOrientation');rr.push(x);}
    await c.sync();
    let merges=[];
    if(!merged.isNullObject){const ar=merged.areas;ar.load('items/rowIndex,items/rowCount');await c.sync();merges=ar.items.map(x=>[x.rowIndex,x.rowCount]);}
+   // Mixed row orientation (null) is resolved on nonempty cells, not formatted blanks.
+   const cellRefs=[],mixed=new Map();
+   for(let i=0;i<rr.length;i++){
+     const x=rr[i],index=selected.rowIndex+i,txt=full.text[i],forms=full.formulas[i];
+     const outside=txt.some((v,j)=>(left+j<selected.columnIndex||left+j>=selected.columnIndex+selected.columnCount)&&(String(v).trim()!==''||String(forms[j]??'').trim()!==''));
+     if(outside||x.format.textOrientation===0||x.format.textOrientation!==null||rowReason(txt,i,chosen.rows,x.rowHidden,merges.some(m=>index>=m[0]&&index<m[0]+m[1]),false,0,x.format.rowHeight))continue;
+     const refs=[];for(let j=0;j<txt.length;j++)if(String(txt[j]).trim()!==''||String(forms[j]??'').startsWith('=')){
+       if(cellRefs.length>=6000)return {reason:'Quá nhiều ô có hướng chữ khác nhau; không thể kiểm tra an toàn.'};
+       const cell=full.getCell(i,j);refs.push(cell);cellRefs.push(cell);
+     }
+     mixed.set(i,refs);
+   }
+   for(let i=0;i<cellRefs.length;i+=500){for(const cell of cellRefs.slice(i,i+500))cell.format.load('textOrientation');await c.sync();}
    const rows=rr.map((x,i)=>{
-     const index=selected.rowIndex+i,old=x.format.rowHeight,txt=full.text[i];
-     const outside=txt.some((v,j)=>(left+j<selected.columnIndex||left+j>=selected.columnIndex+selected.columnCount)&&String(v).trim()!=='');
-     return {index,old,hidden:x.rowHidden,eligible:!outside&&safeRow(txt,i,chosen.rows,x.rowHidden,merges.some(m=>index>=m[0]&&index<m[0]+m[1]),x.format.font.bold,x.format.textOrientation,old),text:txt};
+     const index=selected.rowIndex+i,old=x.format.rowHeight,txt=full.text[i],forms=full.formulas[i];
+     const outside=txt.some((v,j)=>(left+j<selected.columnIndex||left+j>=selected.columnIndex+selected.columnCount)&&(String(v).trim()!==''||String(forms[j]??'').trim()!==''));
+     const orientation=mixed.has(i)&&mixed.get(i).length&&mixed.get(i).every(cell=>cell.format.textOrientation===0)?0:x.format.textOrientation;
+     const reason=outside?'Có dữ liệu/công thức ngoài vùng in':rowReason(txt,i,chosen.rows,x.rowHidden,merges.some(m=>index>=m[0]&&index<m[0]+m[1]),false,orientation,old);
+     return {index,old,hidden:x.rowHidden,eligible:!reason,reason,text:txt,formulas:forms,orientation};
    });
    if(rows.some(x=>typeof x.hidden!=='boolean'||(!x.hidden&&(!Number.isFinite(x.old)||x.old<=0))))return {reason:'Không đọc được chiều cao/trạng thái ẩn của hàng.'};
    return {left,width:right-left,rows};
@@ -301,5 +344,5 @@ async function restore(c,confirm){
  if(!same(check,s.before))throw Error('Đã gửi lệnh khôi phục nhưng kết quả chưa khớp hoàn toàn. Kiểm tra Ctrl+P.');
  undo=null;return 'Đã khôi phục thiết lập in.';
 }
-return {estimate,recommend,plan,target,analyze,apply,restore,describe,zoom,normalizeAddress,joinAddress,splitAddress,cutsMerge,pageReduction,reductionTargets,safeRow,compactRows,reductionCheck};
+return {estimate,recommend,plan,target,analyze,apply,restore,describe,zoom,normalizeAddress,joinAddress,splitAddress,cutsMerge,pageReduction,reductionTargets,safeRow,compactRows,reductionCheck,reductionStats,scanReduction};
 })();
