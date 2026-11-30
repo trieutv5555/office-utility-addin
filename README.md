@@ -1,4 +1,4 @@
-# Office Utility Add-in 2.2.11
+# Office Utility Add-in 2.2.12
 
 Hai tiện ích: kiểm tra hành trình GPS (Excel) và tối ưu trang in cơ bản (Excel, Word).
 
@@ -6,19 +6,12 @@ GPS giữ thuật toán và cấu hình cục bộ. In: khổ A4/A3/Letter/Legal
 
 Cài qua INSTALL_ADDIN.bat; kiểm thử `node tests/regression.js` (mô phỏng, chưa chạy Office thực tế).
 
-Tối ưu trang in Excel: nhập Từ ô và Đến ô rồi bấm Tối ưu. Nếu để trống, dùng vùng in hiện tại hoặc vùng dữ liệu. Thiết lập trang in là nơi chỉnh tay và đặt hàng tiêu đề lặp (ví dụ `4` hoặc `4:5`).
-
-Nếu Office không trả về tỷ lệ in hợp lệ, giữ nguyên tỷ lệ và vẫn phân tích các thiết lập khác.
-
-
-
-Ưu tiên ít trang khi tỷ lệ tương đương; tính số cột hiển thị (tối đa 512 cột), cảnh báo ô gộp bị cắt nếu API hỗ trợ.
-
+Thiết lập trang in Excel: nhập vùng từ A1 đến ô cuối, chọn hướng giấy và chế độ co giãn. Mở phần bổ sung để chỉnh lề và hàng tiêu đề lặp.
 
 Cập nhật: phiên bản trong HTML và version.json phải trùng, tăng query asset mỗi lần phát hành. Add-in kiểm tra bản mới khi mở và mỗi 2 phút khi hiển thị. Bấm Tải bản mới hoặc Tải lại để mở URL mới, không xóa cache Office. Bản trước 2.1.6 cần tải lại/xóa cache một lần để nhận cơ chế này. Không tự tải lại khi thao tác đang chạy.
 
 
-Giao diện tách riêng: Excel có GPS, Tối ưu trang in, Thiết lập trang in; Word có Thiết lập trang in và AutoFit bảng. Chuyển mục cuộn lên đầu, không đổi thuật toán hoặc cấu hình đã lưu.
+Giao diện tách riêng: Excel có GPS, Smart Fit, Thiết lập trang in; Word có Thiết lập trang in và AutoFit bảng. Chuyển mục cuộn lên đầu, không đổi thuật toán hoặc cấu hình đã lưu.
 
 
 Smart Fit độc lập (ExcelApi 1.13): AutoFit sau xác nhận, khoảng đệm theo Scale, giữ ô gộp/hàng cột ẩn và định dạng, đo toàn vùng sử dụng trên trục đã chọn, khôi phục kích thước trong phiên. Không tự đổi thiết lập in hoặc Wrap Text. Giới hạn 2.000 hàng, 150 cột, 200.000 ô; Ctrl+P để xác nhận.

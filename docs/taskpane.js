@@ -24,7 +24,7 @@ let HOST=null,busy=false;const $=s=>document.querySelector(s);
 function setStatus(msg,error=false){$('#status').textContent=msg||'';$('#status').classList.toggle('error',error);}
 const val=id=>document.getElementById(id).value,checked=id=>document.getElementById(id).checked,supports=(set,v)=>Office.context.requirements.isSetSupported(set,v);
 function nav(view){
- const views={home:['Excel','Word'],gps:['Excel'],smart:['Excel'],print:['Excel'],wordprint:['Word'],setup:['Excel','Word'],autofit:['Word']};
+ const views={home:['Excel','Word'],gps:['Excel'],smart:['Excel'],wordprint:['Word'],setup:['Excel','Word'],autofit:['Word']};
  if(busy||!HOST||!Object.prototype.hasOwnProperty.call(views,view)||!views[view].includes(HOST))return;
  for(const key of Object.keys(views))document.getElementById(key==='home'?'home':key+'-view').hidden=key!==view;
  setStatus('');window.scrollTo(0,0);
@@ -33,30 +33,10 @@ const ACTIONS={'xl-gps':()=>GPS.run(),'xl-gps-toggle':()=>GPS.toggleSettings(),'
 'g-word-autofit':()=>Word.run(c=>PrintTools.autoFitTables(c,val('g-fit-scope'),val('g-fit-mode'),supports,officeConfirm,checked('g-fit-normalize'))),
 'print-apply':()=>{const o={paper:val('print-paper'),orientation:val('print-orientation'),margins:Object.fromEntries(['top','bottom','left','right'].map(k=>[k,val('print-'+k)])),zoom:val('print-zoom'),scale:val('print-scale'),area:val('print-area'),areaAddress:val('print-area')==='manual'?quickAddress('setup'):null,titleRows:val('print-title-rows'),horizontal:checked('print-horizontal'),vertical:checked('print-vertical'),fit:checked('print-word-fit')};return HOST==='Excel'?Excel.run(c=>PrintTools.excel(c,o,supports,officeConfirm)):Word.run(c=>PrintTools.word(c,o,supports,officeConfirm));}};
 
-function requirePrint(){if(!supports('ExcelApi','1.9'))throw Error('Cần ExcelApi 1.9.');}
 function quickAddress(prefix){
  const from=val(prefix+'-from').trim(),to=val(prefix+'-to').trim();
  return to||(from&&from.toUpperCase()!=='A1')?PrintHelper.joinAddress(from,to):null;
 }
-ACTIONS['print-quick']=async()=>{
- requirePrint();
- const direction=val('quick-orientation');
- const manual=quickAddress('print');
- return Excel.run(async c=>{
-   const preview=await PrintHelper.analyze(c,manual,'balanced','auto',null,direction);
-   const ids=preview.p.changes.map(change=>change.id);
-   if(!ids.length)return PrintHelper.describe(preview.a);
-   if(preview.warnings?.length)throw Error('Vùng in cắt qua ô gộp '+preview.warnings[0]+'. Hãy mở rộng vùng in.');
-   const current=PrintHelper.estimate(preview.baseline,preview.baseline);
-   const proposed=PrintHelper.estimate(preview.a,PrintHelper.target(preview.a,preview.p,ids));
-   if(!proposed||proposed.scale<65||(direction==='auto'&&current&&current.wide===1&&preview.a.address===preview.baseline.address&&proposed.scale<current.scale-(current.tall===2&&proposed.tall===1?5:3))){
-     throw Error('Tỷ lệ in chưa phù hợp để áp dụng tự động. Có thể chỉnh trong Thiết lập trang in.');
-   }
-   return PrintHelper.apply(c,preview,ids);
- });
-};
-ACTIONS['print-restore']=async()=>{requirePrint();return Excel.run(c=>PrintHelper.restore(c,officeConfirm));};
-
 let smartPreview=null;
 function smartOptions(){return {scope:val('smart-scope'),address:val('smart-scope')==='manual'?PrintHelper.joinAddress(val('smart-from'),val('smart-to')):null,safe:val('smart-mode')==='safe',columns:checked('smart-columns'),rows:checked('smart-rows')};}
 function invalidateSmart(){smartPreview=null;$('#smart-proposal').hidden=true;$('#smart-result').hidden=true;$('#smart-manual').hidden=val('smart-scope')!=='manual';}
@@ -82,4 +62,4 @@ ACTIONS['wordfix-cancel']=()=>{invalidateWordfix();return 'Đã hủy.';};
 ACTIONS['wordfix-apply']=async()=>{requireWordfix();if(!wordfix||JSON.stringify(wordfixOptions())!==JSON.stringify(wordfix.o))throw Error('Hãy phân tích lại.');const ids=[...document.querySelectorAll('#wordfix-changes input:checked')].map(x=>x.value);if(!ids.length)return 'Chưa chọn thay đổi.';const preview=wordfix;if(!await officeConfirm('Áp dụng '+ids.length+' nhóm thay đổi? Bố cục và số trang có thể thay đổi. Chỉ chọn lặp dòng đầu nếu đó thực sự là tiêu đề bảng.'))return 'Đã hủy.';const result=await Word.run(c=>WordPrintHelper.apply(c,preview,ids));invalidateWordfix();return result;};
 ACTIONS['wordfix-restore']=async()=>{requireWordfix();const result=await Word.run(c=>WordPrintHelper.restore(c,officeConfirm));invalidateWordfix();return result;};
 async function run(btn){if(busy||!ACTIONS[btn.dataset.action])return;busy=true;const buttons=[...document.querySelectorAll('[data-action],[data-nav]')];buttons.forEach(b=>b.disabled=true);setStatus('Đang xử lý…');try{setStatus(await ACTIONS[btn.dataset.action]());}catch(e){console.error(e);setStatus('Không thực hiện được: '+(e.message||e),true);}finally{busy=false;buttons.forEach(b=>b.disabled=false);}}
-Office.onReady(info=>{HOST=info.host===Office.HostType.Excel?'Excel':info.host===Office.HostType.Word?'Word':null;document.querySelectorAll('[data-host]').forEach(el=>el.hidden=el.dataset.host!==HOST);if(!HOST){$('#host-label').textContent='Hãy mở trong Excel hoặc Word.';return;}document.documentElement.dataset.host=HOST;$('#host-label').textContent=HOST==='Excel'?'Microsoft Excel':'Microsoft Word';if(HOST==='Excel'){GPS.init();const preset=$('#print-preset');for(const [v,label] of [['economy','Tiết kiệm giấy (1 cm)'],['balanced','Cân đối (1,5 cm)']]){const opt=document.createElement('option');opt.value=v;opt.textContent=label;preset.insertBefore(opt,preset.lastElementChild);}preset.querySelector('[value=narrow]').textContent='Lề hẹp (1,27 cm)';}document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>nav(b.dataset.nav)));document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>run(b)));$('#print-preset').addEventListener('change',()=>{const p=PrintTools.presets[val('print-preset')];if(p)['top','bottom','left','right'].forEach((k,i)=>document.getElementById('print-'+k).value=p[i]);});['top','bottom','left','right'].forEach(k=>document.getElementById('print-'+k).addEventListener('input',()=>$('#print-preset').value='custom'));$('#print-area').addEventListener('change',()=>$('#setup-area-wrap').hidden=val('print-area')!=='manual');$('#print-zoom').addEventListener('change',()=>$('#scale-wrap').hidden=val('print-zoom')!=='scale');for(const id of ['print-from','print-to'])document.getElementById(id).addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();run(document.querySelector('[data-action="print-quick"]'));}});for(const id of ['smart-scope','smart-mode','smart-columns','smart-rows','smart-from','smart-to'])document.getElementById(id).addEventListener('change',invalidateSmart);for(const id of ['wordfix-paper','wordfix-orientation','wordfix-margin','wordfix-headers'])document.getElementById(id).addEventListener('change',invalidateWordfix);nav('home');UpdateHelper.init(()=>busy,officeConfirm);});
+Office.onReady(info=>{HOST=info.host===Office.HostType.Excel?'Excel':info.host===Office.HostType.Word?'Word':null;document.querySelectorAll('[data-host]').forEach(el=>el.hidden=el.dataset.host!==HOST);if(!HOST){$('#host-label').textContent='Hãy mở trong Excel hoặc Word.';return;}document.documentElement.dataset.host=HOST;$('#host-label').textContent=HOST==='Excel'?'Microsoft Excel':'Microsoft Word';if(HOST==='Excel'){GPS.init();const preset=$('#print-preset');for(const [v,label] of [['economy','Tiết kiệm giấy (1 cm)'],['balanced','Cân đối (1,5 cm)']]){const opt=document.createElement('option');opt.value=v;opt.textContent=label;preset.insertBefore(opt,preset.lastElementChild);}preset.querySelector('[value=narrow]').textContent='Lề hẹp (1,27 cm)';}document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>nav(b.dataset.nav)));document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>run(b)));$('#print-preset').addEventListener('change',()=>{const p=PrintTools.presets[val('print-preset')];if(p)['top','bottom','left','right'].forEach((k,i)=>document.getElementById('print-'+k).value=p[i]);});['top','bottom','left','right'].forEach(k=>document.getElementById('print-'+k).addEventListener('input',()=>$('#print-preset').value='custom'));$('#print-area').addEventListener('change',()=>$('#setup-area-wrap').hidden=val('print-area')!=='manual');$('#print-zoom').addEventListener('change',()=>$('#scale-wrap').hidden=val('print-zoom')!=='scale');for(const id of ['smart-scope','smart-mode','smart-columns','smart-rows','smart-from','smart-to'])document.getElementById(id).addEventListener('change',invalidateSmart);for(const id of ['wordfix-paper','wordfix-orientation','wordfix-margin','wordfix-headers'])document.getElementById(id).addEventListener('change',invalidateWordfix);nav('home');UpdateHelper.init(()=>busy,officeConfirm);});

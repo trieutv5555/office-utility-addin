@@ -27,10 +27,10 @@ function testNavigation(source){
  const harness=new Function('document','window','status', 'let HOST=null,busy=false;const setStatus=status;'+navSource+';return {nav,host:v=>HOST=v,busy:v=>busy=v};')(document,window,()=>statuses++);
  const visible=()=>ids.filter(id=>!elements[id].hidden).join(',');
  let checks=0;const check=v=>{if(!v)throw Error('navigation check '+checks);checks++;};
- harness.host('Excel');for(const view of ['home','gps','smart','print','setup']){harness.nav(view);check(visible()===(view==='home'?'home':view+'-view'));}
- harness.nav('autofit');check(visible()==='setup-view');
+ harness.host('Excel');for(const view of ['home','gps','smart','setup']){harness.nav(view);check(visible()===(view==='home'?'home':view+'-view'));}
+ harness.nav('print');check(visible()==='setup-view');harness.nav('autofit');check(visible()==='setup-view');
  harness.host('Word');harness.nav('home');check(visible()==='home');harness.nav('wordprint');check(visible()==='wordprint-view');harness.nav('setup');check(visible()==='setup-view');harness.nav('autofit');check(visible()==='autofit-view');harness.nav('gps');harness.nav('print');check(visible()==='autofit-view');
- harness.busy(true);harness.nav('home');check(visible()==='autofit-view');harness.busy(false);harness.nav('bogus');check(visible()==='autofit-view');check(scrolls===9&&statuses===9);
+ harness.busy(true);harness.nav('home');check(visible()==='autofit-view');harness.busy(false);harness.nav('bogus');check(visible()==='autofit-view');check(scrolls===8&&statuses===8);
  return checks;
 }
 assert.equal(testNavigation(read('taskpane.js')),14);
@@ -71,7 +71,7 @@ for(const direction of ['Portrait','Landscape']){
 const longReport={...sample,width:400,height:1470,paperSize:'A4',orientation:'Portrait',margins:[40,40,40,40],zoom:{scale:100}};
 assert.equal(H.estimate(longReport,longReport).tall,2);
 assert.equal(H.estimate({...longReport,titleHeight:100},longReport).tall,3);
-assert.match(read('taskpane.html'),/id="print-from" value="A1"/);
+assert.match(read('taskpane.html'),/id="setup-from" value="A1"/);
 const smallSpill={...sample,width:700,height:560,margins:[30,30,30,30],zoom:{scale:100},orientation:'Landscape',paperSize:'A4'};
 const onePage=H.recommend(smallSpill,'balanced','auto','Landscape').best;
 assert.equal(onePage.estimate.tall,1);
