@@ -1,4 +1,4 @@
-# Office Utility Add-in 2.3.1
+# Office Utility Add-in 2.3.2
 
 Tiện ích tiếng Việt cho Microsoft Excel và Word. Không VBA, không gửi nội dung tài liệu hay tọa độ GPS ra máy chủ.
 
@@ -32,3 +32,5 @@ Từ 2.2.18, đã gỡ Smart Fit Excel khỏi giao diện và mã nguồn. Khôn
 2.3.0: cấu hình in cá nhân (tối đa 10 mỗi host, localStorage, không lưu vùng in/nội dung); sao chép cấu hình sheet nguồn; Excel đầu/chân trang mặc định theo 6 vị trí và mã &P/&N, giữ kiểu trang đầu/chẵn/lẻ và ảnh; Word đọc từng section, A5, khoảng cách đầu/chân trang, xác minh/khôi phục thiết lập trong phiên. AutoFit Word vẫn độc lập, không ghép vào thao tác có khôi phục. Chưa sửa nội dung đầu/chân trang Word hoặc đánh số trang Word. Ctrl+P xác nhận thực tế.
 
 2.3.1: tăng cỡ chữ báo cáo GPS từ 10 lên 11 pt, giữ Times New Roman và thuật toán.
+
+2.3.2: tên sheet báo cáo GPS là Tách Chuyến; chuẩn hóa tên báo cáo hiện có khi xác nhận cập nhật. Không đổi thuật toán.
