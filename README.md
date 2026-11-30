@@ -1,4 +1,4 @@
-# Office Utility Add-in 2.2.3
+# Office Utility Add-in 2.2.4
 
 Hai tiện ích: kiểm tra hành trình GPS (Excel) và tối ưu trang in cơ bản (Excel, Word).
 
@@ -35,3 +35,5 @@ Excel Fix Print Layout: tùy chọn thu gọn hàng để dồn 2 trang về 1 k
 Dồn trang Excel: luôn nêu lý do nếu không đủ điều kiện; hỗ trợ số hàng cuối thực tế trên trang 2 theo Ctrl+P khi giữ nguyên thiết lập in. Vẫn giữ AutoFit, giới hạn 15%, bảo vệ hàng và rollback nếu không đủ.
 
 Dồn trang: kiểm tra từng ô có nội dung/công thức nếu hướng chữ toàn hàng không đồng nhất; không loại dữ liệu chỉ vì chữ đậm; thống kê lý do bỏ qua hàng. Tự động giữ lề hiện tại nếu không giảm Scale, không tăng trang và tăng chiều cao hữu dụng. Giữ giới hạn 15%, AutoFit và khôi phục.
+
+Dồn trang 2.2.4: bảo vệ hàng không có đường viền bảng, hàng có chữ đậm trong vùng in, hàng ẩn/gộp/chữ xoay; bỏ giới hạn cứng 15% và bảo vệ 5 hàng đầu/cuối. AutoFit đo toàn vùng sử dụng ngang, kể cả dữ liệu/công thức ngoài vùng in; phân bổ mức giảm vừa đủ theo khoảng trống thực tế, có đệm và khôi phục nếu không đạt. Các giới hạn vùng và kiểm tra Ctrl+P vẫn giữ.
