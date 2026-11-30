@@ -64,3 +64,11 @@ async function testWordFix(W){
 const WF=new Function(read('word-print-helper.js')+'\nreturn WordPrintHelper;')();testWordFix(WF).then(n=>assert.equal(n,12)).catch(e=>{console.error(e);process.exitCode=1});
 const currentMarginPlan=H.recommend({width:800,height:660,columns:15,paperSize:'A4',orientation:'Landscape',margins:[1.14,.48,.66,.51].map(x=>x*72/2.54),zoom:{scale:100}},'balanced','auto');
 assert.equal(currentMarginPlan.best.id,'current');
+for(const direction of ['Portrait','Landscape']){
+ const chosen=H.plan(sample,null,'balanced','auto',direction).rec.best;
+ assert.equal(chosen.orientation,direction);
+}
+const longReport={...sample,width:400,height:1470,paperSize:'A4',orientation:'Portrait',margins:[40,40,40,40],zoom:{scale:100}};
+assert.equal(H.estimate(longReport,longReport).tall,2);
+assert.equal(H.estimate({...longReport,titleHeight:100},longReport).tall,3);
+assert.match(read('taskpane.html'),/id="print-from" value="A1"/);

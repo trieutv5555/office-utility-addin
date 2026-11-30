@@ -1,4 +1,4 @@
-# Office Utility Add-in 2.2.7
+# Office Utility Add-in 2.2.8
 
 Hai tiện ích: kiểm tra hành trình GPS (Excel) và tối ưu trang in cơ bản (Excel, Word).
 

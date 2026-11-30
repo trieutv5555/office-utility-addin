@@ -37,15 +37,16 @@ function requirePrint(){if(!supports('ExcelApi','1.9'))throw Error('Cần ExcelA
 ACTIONS['print-quick']=async()=>{
  requirePrint();
  const from=val('print-from').trim(),to=val('print-to').trim();
- const manual=from||to?PrintHelper.joinAddress(from,to):null;
+ const direction=val('quick-orientation');
+ const manual=to||(from&&from.toUpperCase()!=='A1')?PrintHelper.joinAddress(from,to):null;
  return Excel.run(async c=>{
-   const preview=await PrintHelper.analyze(c,manual);
+   const preview=await PrintHelper.analyze(c,manual,'balanced','auto',null,direction);
    const ids=preview.p.changes.map(change=>change.id);
-   if(!ids.length)return 'Thiết lập in đã phù hợp theo ước tính. Xem Ctrl+P.';
+   if(!ids.length)return PrintHelper.describe(preview.a);
    if(preview.warnings?.length)throw Error('Vùng in cắt qua ô gộp '+preview.warnings[0]+'. Hãy mở rộng vùng in.');
    const current=PrintHelper.estimate(preview.baseline,preview.baseline);
    const proposed=PrintHelper.estimate(preview.a,PrintHelper.target(preview.a,preview.p,ids));
-   if(!proposed||proposed.scale<65||(current&&preview.a.address===preview.baseline.address&&proposed.scale<current.scale-3)){
+   if(!proposed||proposed.scale<65||(direction==='auto'&&current&&current.wide===1&&preview.a.address===preview.baseline.address&&proposed.scale<current.scale-3)){
      throw Error('Tỷ lệ in chưa phù hợp để áp dụng tự động. Có thể chỉnh trong Thiết lập trang in.');
    }
    return PrintHelper.apply(c,preview,ids);
