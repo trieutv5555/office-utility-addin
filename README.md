@@ -1,4 +1,4 @@
-# Office Utility Add-in 2.2.6
+# Office Utility Add-in 2.2.7
 
 Hai tiện ích: kiểm tra hành trình GPS (Excel) và tối ưu trang in cơ bản (Excel, Word).
 
@@ -6,25 +6,20 @@ GPS giữ thuật toán và cấu hình cục bộ. In: khổ A4/A3/Letter/Legal
 
 Cài qua INSTALL_ADDIN.bat; kiểm thử `node tests/regression.js` (mô phỏng, chưa chạy Office thực tế).
 
-Fix Print Layout Excel: Tối ưu nhanh áp dụng phương án A4 cân đối trong một lần bấm nếu tỷ lệ ước tính từ 65% và không làm giảm tỷ lệ hiện tại quá 3 điểm phần trăm. Tùy chỉnh cho phép xem và chọn từng thay đổi. Có thể khôi phục trong phiên. Không chỉnh ô, không tự chọn A3; tỷ lệ chỉ ước tính.
+Tối ưu trang in Excel: nhập Từ ô và Đến ô rồi bấm Tối ưu. Nếu để trống, dùng vùng in hiện tại hoặc vùng dữ liệu. Thiết lập trang in là nơi chỉnh tay và đặt hàng tiêu đề lặp (ví dụ `4` hoặc `4:5`).
 
 Nếu Office không trả về tỷ lệ in hợp lệ, giữ nguyên tỷ lệ và vẫn phân tích các thiết lập khác.
 
-Excel: so sánh lề hiện tại, 1 cm, 1,27 cm, 1,5 cm và lề thông thường; ưu tiên giữ bố cục tốt. Không tự đề xuất lề mới dưới 1 cm. Kiểm tra giới hạn máy in bằng Ctrl+P.
 
-Khi chưa đặt vùng in, Fix Print Layout cho phép nhập địa chỉ A1 hoặc dùng vùng dữ liệu tự động, phân tích lại trước khi xác nhận.
 
 Ưu tiên ít trang khi tỷ lệ tương đương; tính số cột hiển thị (tối đa 512 cột), cảnh báo ô gộp bị cắt nếu API hỗ trợ.
 
-Ba mục tiêu tối ưu (bảo toàn, cân đối, tiết kiệm); chọn trực tiếp cấu hình lề và xem tỷ lệ/số trang ước tính trước khi xác nhận. Không tự đổi dữ liệu.
 
 Cập nhật: phiên bản trong HTML và version.json phải trùng, tăng query asset mỗi lần phát hành. Add-in kiểm tra bản mới khi mở và mỗi 2 phút khi hiển thị. Bấm Tải bản mới hoặc Tải lại để mở URL mới, không xóa cache Office. Bản trước 2.1.6 cần tải lại/xóa cache một lần để nhận cơ chế này. Không tự tải lại khi thao tác đang chạy.
 
-Fix Print Layout luôn hiển thị lựa chọn vùng in: giữ nguyên (mặc định nếu đã đặt), tự động theo dữ liệu hoặc nhập địa chỉ. Phân tích lại trước khi xác nhận; có thể khôi phục vùng cũ trong phiên.
 
 Giao diện tách riêng: Excel có GPS, Tối ưu trang in, Thiết lập trang in; Word có Thiết lập trang in và AutoFit bảng. Chuyển mục cuộn lên đầu, không đổi thuật toán hoặc cấu hình đã lưu.
 
-Fix Print Layout: nhập Từ ô/Đến ô riêng, tự ghép địa chỉ và hỗ trợ Enter để phân tích; có thể dùng một vùng đang chọn trong Excel. Nếu vùng chọn thay đổi sau phân tích thì yêu cầu phân tích lại.
 
 Smart Fit độc lập (ExcelApi 1.13): AutoFit sau xác nhận, khoảng đệm theo Scale, giữ ô gộp/hàng cột ẩn và định dạng, đo toàn vùng sử dụng trên trục đã chọn, khôi phục kích thước trong phiên. Không tự đổi thiết lập in hoặc Wrap Text. Giới hạn 2.000 hàng, 150 cột, 200.000 ô; Ctrl+P để xác nhận.
 

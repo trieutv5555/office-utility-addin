@@ -72,18 +72,25 @@ const PrintTools=(()=>{'use strict'; function pageFitWidth(p,columnCount){
 const presets={normal:[2,2,2.5,2],admin:[2,2,3,1.5],narrow:[1.27,1.27,1.27,1.27],economy:[1,1,1,1],balanced:[1.5,1.5,1.5,1.5]};
 function zoomOptions(mode,scale){if(mode==='keep')return null;if(mode==='wide')return {horizontalFitToPages:1,verticalFitToPages:0};if(mode==='all')return {horizontalFitToPages:1,verticalFitToPages:1};if(mode==='tall')return {horizontalFitToPages:0,verticalFitToPages:1};if(mode==='scale'&&/^\d+$/.test(String(scale).trim())&&Number(scale)>=10&&Number(scale)<=400)return {scale:Number(scale)};throw Error('Tỷ lệ in phải là số nguyên từ 10 đến 400%.');}
 function validate(o){if(!['A4','A3','Letter','Legal'].includes(o.paper)||!['keep','Portrait','Landscape'].includes(o.orientation))throw Error('Khổ giấy hoặc hướng giấy không hợp lệ.');return marginPoints(o.margins);}
+function titleRowsAddress(value){
+ const raw=String(value??'').trim();
+ if(!raw)return null;
+ const match=/^\$?([1-9]\d{0,6})(?:\s*:\s*\$?([1-9]\d{0,6}))?$/.exec(raw);
+ if(!match||Number(match[2]||match[1])>1048576||Number(match[1])>Number(match[2]||match[1]))throw Error('Nhập hàng tiêu đề hợp lệ, ví dụ 4 hoặc 4:5.');
+ return '$'+match[1]+':$'+(match[2]||match[1]);
+}
 async function excel(c,o,supports,confirm){
  if(!supports('ExcelApi','1.9'))throw Error('Cần ExcelApi 1.9.');
- const m=validate(o),z=zoomOptions(o.zoom,o.scale);
- if(!['keep','used','selection'].includes(o.area))throw Error('Vùng in không hợp lệ.');
+ const m=validate(o),z=zoomOptions(o.zoom,o.scale),titles=titleRowsAddress(o.titleRows);
+ if(!['keep','used','selection','manual'].includes(o.area))throw Error('Vùng in không hợp lệ.');
  const ws=c.workbook.worksheets.getActiveWorksheet();ws.load('name');
- let range=null;if(o.area==='used')range=ws.getUsedRangeOrNullObject(true);if(o.area==='selection')range=c.workbook.getSelectedRange();
+ let range=null;if(o.area==='used')range=ws.getUsedRangeOrNullObject(true);if(o.area==='selection')range=c.workbook.getSelectedRange();if(o.area==='manual')range=ws.getRange(PrintHelper.normalizeAddress(o.areaAddress));
  if(range)range.load('address');await c.sync();
  if(range&&range.isNullObject)throw Error('Sheet không có dữ liệu để đặt vùng in.');
- if(!await confirm('Áp dụng thiết lập in cho sheet '+ws.name+(range?' — vùng in '+range.address:' — giữ vùng in hiện tại')+'? Không đổi dữ liệu.'))return 'Đã huỷ.';
+ if(!await confirm('Áp dụng thiết lập in cho sheet '+ws.name+(range?' — vùng in '+range.address:' — giữ vùng in hiện tại')+(titles?' — lặp hàng '+titles.replace(/\$/g,''):'')+'? Không đổi dữ liệu.'))return 'Đã huỷ.';
  const p=ws.pageLayout;p.paperSize=o.paper;if(o.orientation!=='keep')p.orientation=o.orientation;
  p.topMargin=m.topMargin;p.bottomMargin=m.bottomMargin;p.leftMargin=m.leftMargin;p.rightMargin=m.rightMargin;
- if(z)p.zoom=z;p.centerHorizontally=!!o.horizontal;p.centerVertically=!!o.vertical;if(range)p.setPrintArea(range);
+ if(z)p.zoom=z;p.centerHorizontally=!!o.horizontal;p.centerVertically=!!o.vertical;if(range)p.setPrintArea(range);if(titles)p.setPrintTitleRows(titles);
  await c.sync();return 'Đã áp dụng thiết lập in cho '+ws.name+(range?'; vùng in '+range.address:'')+'. Kiểm tra Ctrl+P trước khi in.';
 }
 async function word(c,o,supports,confirm){
@@ -97,4 +104,4 @@ async function word(c,o,supports,confirm){
  if(o.fit){try{result+=' '+await autoFitTables(c,'all','Window',supports,async()=>true,true);}catch(e){result+=' AutoFit chưa hoàn tất: '+(e.message||e);}}
  return result+' Kiểm tra Ctrl+P trước khi in.';
 }
-return {presets,zoomOptions,marginPoints,pageFitWidth,autoFitTables,excel,word};})();
+return {presets,titleRowsAddress,zoomOptions,marginPoints,pageFitWidth,autoFitTables,excel,word};})();
