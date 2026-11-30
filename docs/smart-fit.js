@@ -30,6 +30,21 @@ function printScales(rawZoom,page,geometry){
  return {configured,fit:PrintHelper.estimate(geometry,{...page,zoom})?.scale??null};
 }
 function parseZoom(value){try{return JSON.parse(value);}catch(_){return null;}}
+function balanceWidths(columns,measures,scale,safe,available){
+ const widths=columns.map(column=>{
+   const fit=measures.get(column.index);
+   const max=candidateWidth(column.old,fit,scale,safe,column.protect);
+   if(!safe)return {index:column.index,min:max,max};
+   // Keep an existing compact wrapped column when all affected rows can be fitted.
+   if(column.keepWrappedWidth&&max>column.old)return {index:column.index,min:column.old,max:column.old};
+   const floor=Math.min(max,Math.max(fit+2,column.protect?column.old:0));
+   return {index:column.index,min:floor,max};
+ });
+ const floor=widths.reduce((sum,x)=>sum+x.min,0);
+ const extra=widths.reduce((sum,x)=>sum+x.max-x.min,0);
+ const fraction=extra>0?Math.min(1,Math.max(0,(available-floor)/extra)):0;
+ return widths.map(x=>({index:x.index,width:x.min+Math.floor((x.max-x.min)*fraction*2)/2}));
+}
 async function scan(c,opts){
  const ws=c.workbook.worksheets.getActiveWorksheet();ws.load('id,name');
  const used=ws.getUsedRangeOrNullObject();used.load('address,rowIndex,columnIndex,rowCount,columnCount');
@@ -44,7 +59,7 @@ async function scan(c,opts){
  else if(opts.scope==='selection')scope=c.workbook.getSelectedRange();
  else if(opts.scope==='manual'){scope=ws.getRange(PrintHelper.normalizeAddress(opts.address));}
  else if(opts.scope!=='used')throw Error('Phạm vi không hợp lệ.');
- scope.load('address,rowIndex,columnIndex,rowCount,columnCount,width,height');if(printRange&&printRange!==scope)printRange.load('address,width,height');
+ scope.load('address,rowIndex,columnIndex,rowCount,columnCount,width,height');if(printRange&&printRange!==scope)printRange.load('address,width,height,columnIndex,columnCount');
  await c.sync();
  const sb=rectangle(scope);if(!valid(sb))throw Error('Chọn một vùng liên tục không quá 2.000 hàng, 150 cột và 200.000 ô.');
  // Only touch rows/columns intersecting used cells; measure all used cells on those axes.
@@ -60,16 +75,22 @@ async function scan(c,opts){
  const colState=cols.map(x=>{const f=x.range.format;
  const blocks=merged.filter(m=>intersects(m.c,m.cols,x.index));
  const runs=dataRuns(ub.r,ub.rows,x.index,blocks).filter(([r,n])=>used.text.slice(r-ub.r,r-ub.r+n).some(row=>String(row[x.index-ub.c]).trim()));
- return {index:x.index,old:f.columnWidth,hidden:x.range.columnHidden,runs,merged:blocks.some(m=>m.cols===1)||!runs.length,protect:!blocks.length&&(f.wrapText!==false||f.shrinkToFit!==false||!['General','Left','Center','Right'].includes(f.horizontalAlignment)),inScope:intersects(sb.c,sb.cols,x.index)};});
+ return {index:x.index,old:f.columnWidth,hidden:x.range.columnHidden,runs,wrap:f.wrapText===true,merged:blocks.some(m=>m.cols===1)||!runs.length,protect:!blocks.length&&(f.wrapText!==false||f.shrinkToFit!==false||['Fill','Justify','Distributed','CenterAcrossSelection'].includes(f.horizontalAlignment)),inScope:intersects(sb.c,sb.cols,x.index)};});
  const rowState=rows.map(x=>({index:x.index,old:x.range.format.rowHeight,hidden:x.range.rowHidden,merged:merged.some(m=>intersects(m.r,m.rows,x.index)),inScope:intersects(sb.r,sb.rows,x.index)}));
  const finite=x=>typeof x.hidden==='boolean'&&(x.hidden||Number.isFinite(x.old)&&x.old>0);
  if(!colState.every(finite)||!rowState.every(finite))throw Error('Không đọc được kích thước hàng/cột để khôi phục an toàn.');
  const colTargets=colState.filter(x=>opts.columns&&x.inScope&&!x.hidden&&!x.merged),rowTargets=rowState.filter(x=>opts.rows&&x.inScope&&!x.hidden&&!x.merged);
+ const fittedRows=new Set(rowTargets.map(x=>x.index));
+ for(const column of colTargets){
+   column.keepWrappedWidth=column.wrap&&column.runs.every(([start,count])=>
+     used.text.slice(start-ub.r,start-ub.r+count).every((row,i)=>
+       !String(row[column.index-ub.c]).trim()||fittedRows.has(start+i)));
+ }
  const pageData={paperSize:page.paperSize,orientation:page.orientation,margins:[page.topMargin,page.bottomMargin,page.leftMargin,page.rightMargin],zoom:PrintHelper.zoom(page.zoom)};
  const metric=printRange||scope,geometry={width:metric.width,height:metric.height};
  const scales=printScales(page.zoom,pageData,geometry);
  const snap={id:ws.id,name:ws.name,address:scope.address,used:used.address,cols:colState,rows:rowState,merged,scale:scales.fit,configuredScale:scales.configured,page:pageData,metric:metric.address,geometry,opts};
- return {ws,scope,metric,cols,rows,colTargets,rowTargets,snap};
+ return {ws,scope,metric,printRange,cols,rows,colTargets,rowTargets,snap};
 }
 async function analyze(c,opts){
  if(!opts.columns&&!opts.rows)throw Error('Chọn ít nhất một loại kích thước.');
@@ -106,20 +127,23 @@ async function apply(c,preview){
        fitMap.set(index,Math.max(fitMap.get(index)||0,width));
      }
    }
-   let measured;
-   let scale=s.snap.scale??75,extra=padding(scale);
-   for(let pass=0;pass<6;pass++){
-     for(const x of s.colTargets)colsBy.get(x.index).format.columnWidth=candidateWidth(x.old,fitMap.get(x.index),scale,opts.safe,x.protect);
-     await dimensions(c,s);
-     const e=PrintHelper.estimate({width:s.metric.width,height:s.metric.height},s.snap.page);
-     const next=Math.min(scale,e?.scale??75);
-     if(!opts.safe||padding(next)<=extra)break;
-     scale=next;extra=padding(next);
-   }
+   const metric=s.printRange||s.scope;
+   const inPrint=x=>intersects(metric.columnIndex,metric.columnCount,x.index);
+   const printed=s.colTargets.filter(inPrint);
+   const fixedWidth=s.snap.geometry.width-printed.reduce((sum,x)=>sum+x.old,0);
+   const scale=s.snap.scale??75;
+   // Use the paper's printable width, preserving the existing size budget if it is already wider.
+   const areaWidth=PrintHelper.printableSize(s.snap.page)?.width??s.snap.geometry.width;
+   const budget=Math.max(areaWidth,s.snap.geometry.width)-fixedWidth;
+   const widths=[
+     ...balanceWidths(printed,fitMap,scale,opts.safe,budget),
+     ...balanceWidths(s.colTargets.filter(x=>!inPrint(x)),fitMap,scale,opts.safe,Infinity)
+   ];
+   for(const x of widths)colsBy.get(x.index).format.columnWidth=x.width;
    // Keep all non-selected/merged/hidden row heights; selected rows are fitted separately.
    for(const x of s.snap.rows)if(!x.hidden&&!s.rowTargets.some(y=>y.index===x.index))rowsBy.get(x.index).format.rowHeight=x.old;
    for(const x of s.rowTargets)rowsBy.get(x.index).format.autofitRows();
-   measured=await dimensions(c,s);
+   const measured=await dimensions(c,s);
    for(const x of s.rowTargets){const h=measured.rows.find(y=>y.index===x.index).old;if(!Number.isFinite(h)||h<=0)throw Error('Không đo được chiều cao hàng.');rowsBy.get(x.index).format.rowHeight=opts.safe?Math.max(x.old,Math.min(409,Math.ceil((h*1.05+2)*2)/2)):h;}
    after=await dimensions(c,s);
    if(!after.cols.every(x=>x.hidden||Number.isFinite(x.old)&&x.old>0)||!after.rows.every(x=>x.hidden||Number.isFinite(x.old)&&x.old>0))throw Error('Kích thước sau Fit không hợp lệ.');
@@ -149,5 +173,5 @@ async function restore(c,confirm){
  if(!equivalent(await readNow(),saved.before))throw Error('Chưa xác minh được khôi phục hoàn toàn.');
  undo=null;return 'Đã khôi phục kích thước trước Smart Fit.';
 }
-return {printScales,padding,padded,candidateWidth,analyze,apply,restore};
+return {balanceWidths,printScales,padding,padded,candidateWidth,analyze,apply,restore};
 })();

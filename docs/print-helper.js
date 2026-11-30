@@ -3,10 +3,18 @@ const PrintHelper=(()=>{
 const cm=72/2.54, standard=[2,2,2.5,2].map(x=>x*cm), narrow=[1.27,1.27,1.27,1.27].map(x=>x*cm), economy=[1,1,1,1].map(x=>x*cm), balanced=[1.5,1.5,1.5,1.5].map(x=>x*cm);
 const dims={A4:[21,29.7],A3:[29.7,42],Letter:[21.59,27.94],Legal:[21.59,35.56]};
 const fit={horizontalFitToPages:1,verticalFitToPages:0};
+function printableSize(o){
+ const size=dims[o.paperSize];
+ if(!size||!['Portrait','Landscape'].includes(o.orientation))return null;
+ const l=o.orientation==='Landscape';
+ const width=size[l?1:0]*cm-o.margins[2]-o.margins[3];
+ const height=size[l?0:1]*cm-o.margins[0]-o.margins[1];
+ return width>0&&height>0?{width,height}:null;
+}
 function estimate(a,o){
- const size=dims[o.paperSize];if(!size||!['Portrait','Landscape'].includes(o.orientation))return null;
- const l=o.orientation==='Landscape',w=size[l?1:0]*cm-o.margins[2]-o.margins[3],h=size[l?0:1]*cm-o.margins[0]-o.margins[1];
- if(!(w>0&&h>0&&a.width>0&&a.height>0))return null;
+ const size=printableSize(o);
+ if(!size||!(a.width>0&&a.height>0))return null;
+ const {width:w,height:h}=size;
  const z=o.zoom;if(!z)return null;const s=z.scale>=10?z.scale/100:Math.min(1,z.horizontalFitToPages>0?w*z.horizontalFitToPages/a.width:Infinity,z.verticalFitToPages>0?h*z.verticalFitToPages/a.height:Infinity);
  if(!Number.isFinite(s)||s<=0)return null;
  const repeated=(a.titleHeight||0)*s,first=a.height*s+(a.firstExtra||0)*s;
@@ -213,5 +221,5 @@ async function restore(c,confirm){
  if(!same(check,s.before))throw Error('Đã gửi lệnh khôi phục nhưng kết quả chưa khớp hoàn toàn. Kiểm tra Ctrl+P.');
  undo=null;return 'Đã khôi phục thiết lập in.';
 }
-return {estimate,recommend,plan,target,analyze,apply,restore,describe,zoom,normalizeAddress,joinAddress,splitAddress,cutsMerge};
+return {printableSize,estimate,recommend,plan,target,analyze,apply,restore,describe,zoom,normalizeAddress,joinAddress,splitAddress,cutsMerge};
 })();

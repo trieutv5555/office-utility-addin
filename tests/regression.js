@@ -82,3 +82,12 @@ const scaleTest=new Function('PrintHelper',read('smart-fit.js')+'\nreturn SmartF
 const scalePage={paperSize:'A4',orientation:'Landscape',margins:[30,30,30,30],zoom:{scale:85}};
 assert.deepEqual(scaleTest.printScales({scale:85},scalePage,{width:1160,height:300}),{configured:85,fit:67});
 assert.deepEqual(scaleTest.printScales({horizontalFitToPages:1},{...scalePage,zoom:{horizontalFitToPages:1}},{width:1160,height:300}),{configured:null,fit:67});
+
+const printColumns=[{index:0,old:140},{index:1,old:140}];
+const nativeWidths=new Map([[0,100],[1,100]]);
+const balancedWidths=SF.balanceWidths(printColumns,nativeWidths,70,true,212);
+assert.ok(balancedWidths.reduce((sum,x)=>sum+x.width,0)<=212);
+assert.ok(balancedWidths.every(x=>x.width>=102));
+const wrapped=[{index:0,old:70,keepWrappedWidth:true,protect:true}];
+assert.equal(SF.balanceWidths(wrapped,nativeWidths,85,true,Infinity)[0].width,70);
+assert.ok(SF.balanceWidths([{...wrapped[0],keepWrappedWidth:false}],nativeWidths,85,true,Infinity)[0].width>100);
