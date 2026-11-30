@@ -101,11 +101,12 @@ async function excel(c,o,supports,confirm){
 }
 async function word(c,o,supports,confirm){
  if(!supports('WordApiDesktop','1.3'))throw Error('Cần WordApiDesktop 1.3.');
- const m=validate(o),sections=c.document.sections;sections.load('items');await c.sync();
+ if(!['keep','A4','A3','Letter','Legal'].includes(o.paper)||!['keep','Portrait','Landscape'].includes(o.orientation))throw Error('Khổ giấy hoặc hướng giấy không hợp lệ.');
+ const m=o.marginPreset==='keep'?{}:marginPoints(o.margins),sections=c.document.sections;sections.load('items');await c.sync();
  const setups=sections.items.map(s=>s.pageSetup);if(!setups.length)return 'Không có section.';
  for(const p of setups)p.load('orientation');await c.sync();
  if(!await confirm('Áp dụng khổ '+o.paper+' và lề cho '+setups.length+' section? Bố cục và số trang có thể thay đổi.'))return 'Đã huỷ.';
- for(const p of setups){const orientation=p.orientation;p.paperSize=o.paper;p.orientation=o.orientation==='keep'?orientation:o.orientation;for(const k of Object.keys(m))p[k]=m[k];}
+ for(const p of setups){const orientation=p.orientation;if(o.paper!=='keep')p.paperSize=o.paper;if(o.orientation!=='keep'||o.paper!=='keep')p.orientation=o.orientation==='keep'?orientation:o.orientation;for(const k of Object.keys(m))p[k]=m[k];}
  await c.sync();let result='Đã áp dụng thiết lập in cho '+setups.length+' section.';
  if(o.fit){try{result+=' '+await autoFitTables(c,'all','Window',supports,async()=>true,true);}catch(e){result+=' AutoFit chưa hoàn tất: '+(e.message||e);}}
  return result+' Kiểm tra Ctrl+P trước khi in.';

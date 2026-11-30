@@ -1,4 +1,4 @@
-# Office Utility Add-in 2.2.18
+# Office Utility Add-in 2.2.19
 
 Tiện ích tiếng Việt cho Microsoft Excel và Word. Không VBA, không gửi nội dung tài liệu hay tọa độ GPS ra máy chủ.
 
@@ -24,3 +24,5 @@ Cài qua INSTALL_ADDIN.bat. Kiểm thử: `node tests/regression.js` (mô phỏn
 Phiên bản trong HTML, version.json và query asset phải đồng nhất. Add-in kiểm tra bản mới khi mở và mỗi 2 phút khi hiển thị. Bấm Tải bản mới hoặc Tải lại để cập nhật; không tự tải lại khi thao tác đang chạy.
 
 Từ 2.2.18, đã gỡ Smart Fit Excel khỏi giao diện và mã nguồn. Không tự điều chỉnh kích thước hàng/cột; thao tác định dạng trước đó trong workbook không bị hoàn tác khi cập nhật.
+
+2.2.19: Excel đọc thiết lập khi mở mục in; thêm số trang ngang/dọc tùy chỉnh, A5, xóa vùng in, lặp/xóa hàng và cột tiêu đề, đường lưới, đen trắng, tiêu đề hàng/cột, thứ tự in. Xác nhận, kiểm tra trạng thái cũ và đọc lại sau áp dụng; khôi phục trong phiên. Lệnh xóa vùng/tiêu đề bằng chuỗi rỗng cần xác minh trên Office thực tế. Không đổi GPS, Word Fix Print Layout hoặc AutoFit bảng Word.

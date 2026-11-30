@@ -79,3 +79,26 @@ assert.equal(H.recommend({...smallSpill,height:742.5},'balanced','auto','Landsca
 
 
 for(const name of ['taskpane.html','index.html','taskpane.js','taskpane.css'])assert.ok(!/smart-fit\.js|smart-view|smart-analyze|smart-apply|smart-restore|SmartFit|smart-preview/i.test(read(name)));
+
+async function testPageSetup(S){
+ const fields={paperSize:'A4',orientation:'Portrait',topMargin:30,bottomMargin:30,leftMargin:30,rightMargin:30,zoom:{scale:85},centerHorizontally:false,centerVertically:false,printGridlines:false,printHeadings:false,blackAndWhite:false,printOrder:'DownThenOver'};
+ let area=['A1:P35'],row='7:7',col=null,writes=0;
+ const asRange=(v,kind)=>v?{isNullObject:false,load(){},...(kind==='row'?{rowIndex:Number(v.split(':')[0])-1,rowCount:Number(v.split(':')[1])-Number(v.split(':')[0])+1}:{columnIndex:0,columnCount:v==='A:B'?2:1})}:{isNullObject:true,load(){}};
+ const p={...fields,load(){},getPrintAreaOrNullObject(){return area?{isNullObject:false,load(){},areas:{load(){},items:area.map(address=>({address:'S!'+address}))}}:{isNullObject:true,load(){}}},getPrintTitleRowsOrNullObject(){return asRange(row,'row')},getPrintTitleColumnsOrNullObject(){return asRange(col,'col')},setPrintArea(v){writes++;area=v?v.split(','):null},setPrintTitleRows(v){writes++;row=v||null},setPrintTitleColumns(v){writes++;col=v||null}};
+ const ws={id:'sheet',name:'S',pageLayout:p,load(){},getRange(a){return {address:'S!'+a,load(){}}}};
+ const c={workbook:{worksheets:{getActiveWorksheet:()=>ws}},sync:async()=>{}};
+ const opt={paper:'keep',orientation:'keep',marginPreset:'keep',zoom:'keep',area:'keep',titleRowsMode:'keep',titleColumnsMode:'keep'};
+ let n=0;const ck=v=>{if(!v)throw Error('PageSetup '+n);n++;};
+ const s=(await S.readExcel(c)).s;ck(s.titleRows==='7:7'&&s.area[0]==='A1:P35'&&s.zoom.scale===85);ck(writes===0);
+ ck(S.titleColumnsAddress(' $a : $b ')==='A:B');for(const v of ['XFE','B:A','A1','']){let bad=false;try{S.titleColumnsAddress(v)}catch(_){bad=true}ck(bad);}
+ const next=S.targetExcel(s,{...opt,zoom:'pages',pagesWide:'2',pagesTall:'0',titleColumnsMode:'set',titleColumns:'A:B'},undefined);ck(next.zoom.horizontalFitToPages===2&&next.zoom.verticalFitToPages===0&&next.titleColumns==='A:B');
+ const o={...opt,area:'clear',titleRowsMode:'clear',titleColumnsMode:'set',titleColumns:'A:B',printGridlines:true,blackAndWhite:true};
+ const cancel=await S.applyExcel(c,o,async()=>false,s);ck(cancel.message==='Đã hủy.'&&writes===0&&!p.printGridlines);
+ const done=await S.applyExcel(c,o,async()=>true,s);ck(done.state.area===null&&done.state.titleRows===null&&done.state.titleColumns==='A:B'&&p.printGridlines&&p.blackAndWhite);
+ await S.restoreExcel(c,async()=>true);ck(area[0]==='A1:P35'&&row==='7:7'&&col===null&&!p.printGridlines&&!p.blackAndWhite);
+ p.orientation='Landscape';let rejected=false;try{await S.applyExcel(c,o,async()=>true,s)}catch(_){rejected=true}ck(rejected);
+ p.orientation='Portrait';const oldSet=p.setPrintTitleColumns;p.setPrintTitleColumns=function(v){if(v==='A:B')throw Error('simulated host failure');oldSet.call(this,v);};
+ rejected=false;try{await S.applyExcel(c,o,async()=>true,s)}catch(e){rejected=e.message.includes('đã khôi phục')}ck(rejected&&area[0]==='A1:P35'&&row==='7:7'&&!p.printGridlines);
+ return n;
+}
+const PS=new Function('PrintHelper','PrintTools',read('page-setup.js')+'\nreturn PageSetup;')(H,P);testPageSetup(PS).then(n=>assert.equal(n,13)).catch(e=>{console.error(e);process.exitCode=1});

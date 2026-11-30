@@ -117,3 +117,5 @@ section details > button { width:100%; margin:3px 0; }
 
 
 #wordfix-proposal{border:1px solid var(--line);border-radius:6px;padding:10px;margin:8px 0}#wordfix-changes .check{align-items:flex-start;border-bottom:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}#wordfix-view [data-action="wordfix-restore"]{margin:8px 0}
+
+#setup-current{overflow-wrap:anywhere}#print-advanced{border-top:1px solid var(--line);padding:8px 0;margin:8px 0}#print-advanced summary{cursor:pointer;font-weight:600}#setup-view [data-action="setup-restore"]{margin-top:8px}
