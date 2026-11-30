@@ -62,3 +62,17 @@ async function testWordFix(W){
  return n;
 }
 const WF=new Function(read('word-print-helper.js')+'\nreturn WordPrintHelper;')();testWordFix(WF).then(n=>assert.equal(n,12)).catch(e=>{console.error(e);process.exitCode=1});
+
+async function testReduction(H){
+ let n=0;const ck=v=>{if(!v)throw Error('reduction check '+n);n++;};
+ const a={width:700,height:590,paperSize:'A4',orientation:'Landscape',margins:[30,30,30,30],zoom:{horizontalFitToPages:1,verticalFitToPages:0}};
+ const rows=Array.from({length:30},(_,i)=>({index:i+5,old:20,eligible:true}));
+ const p=H.pageReduction(a,a,{rows});ck(p&&p.overflow<=20&&p.rows===30);ck(!H.pageReduction({...a,height:900},a,{rows}));ck(!H.pageReduction({...a,height:500},a,{rows}));ck(!H.pageReduction(a,{...a,zoom:{horizontalFitToPages:1,verticalFitToPages:1}},{rows}));ck(!H.pageReduction(a,a,{rows:rows.slice(0,1)}));ck(!H.pageReduction(a,a,null));
+ const targets=H.reductionTargets(rows,rows.map(()=>12),p.need,p.scale);ck(targets&&targets.every(x=>x.next>=17&&x.next>=x.min&&x.next<=20));ck(targets.reduce((n,x)=>n+x.old-x.next,0)>=p.need-.01);ck(!H.reductionTargets(rows,rows.map(()=>19),p.need,p.scale));
+ const text=['29/09','Nhà máy','15000'];ck(H.safeRow(text,10,40,false,false,false,0,20));ck(!H.safeRow(text,2,40,false,false,false,0,20));ck(!H.safeRow(text,36,40,false,false,false,0,20));ck(!H.safeRow(text,10,40,true,false,false,0,20));ck(!H.safeRow(text,10,40,false,true,false,0,20));ck(!H.safeRow(['Tổng cộng','1','2'],10,40,false,false,false,0,20));ck(!H.safeRow(['abc\nxyz','1','2'],10,40,false,false,false,0,20));ck(!H.safeRow(text,10,40,false,false,false,90,20));
+ let fit=12,heights=new Map(rows.map(x=>[x.index,x.old]));const range=i=>({rowHidden:false,load(){},format:{load(){},get rowHeight(){return heights.get(i)},set rowHeight(v){heights.set(i,v)},autofitRows(){heights.set(i,fit)}}});const ws={getRange:a=>range(Number(a.slice(1))-1),getRangeByIndexes:i=>range(i)};const c={sync:async()=>{}};
+ const scan={rows,left:0,width:5};const result=await H.compactRows(c,ws,a,a,scan);ck(result.rows.length>0&&[...heights.values()].every(v=>v>=17&&v<=20));ck(result.rows.reduce((n,x)=>n+x.before-x.after,0)>=p.need);
+ heights=new Map(rows.map(x=>[x.index,x.old]));fit=19;const fail=await H.compactRows(c,ws,a,a,scan);ck(fail.rows.length===0&&[...heights.values()].every(v=>v===20));
+ return n;
+}
+testReduction(H).then(n=>assert.equal(n,20)).catch(e=>{console.error(e);process.exitCode=1});
