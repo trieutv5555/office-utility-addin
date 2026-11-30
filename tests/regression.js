@@ -62,39 +62,5 @@ async function testWordFix(W){
  return n;
 }
 const WF=new Function(read('word-print-helper.js')+'\nreturn WordPrintHelper;')();testWordFix(WF).then(n=>assert.equal(n,12)).catch(e=>{console.error(e);process.exitCode=1});
-
-async function testReduction(H){
- let n=0;const ck=v=>{if(!v)throw Error('reduction check '+n);n++;};
- const a={width:700,height:590,paperSize:'A4',orientation:'Landscape',margins:[30,30,30,30],zoom:{horizontalFitToPages:1,verticalFitToPages:0}};
- const rows=Array.from({length:30},(_,i)=>({index:i+5,old:20,eligible:true}));
- const p=H.pageReduction(a,a,{rows});ck(p&&p.overflow<=20&&p.rows===30);ck(!H.pageReduction({...a,height:900},a,{rows}));ck(!H.pageReduction({...a,height:500},a,{rows}));ck(!H.pageReduction(a,{...a,zoom:{horizontalFitToPages:1,verticalFitToPages:1}},{rows}));ck(!H.pageReduction(a,a,{rows:rows.slice(0,1)}));ck(!H.pageReduction(a,a,null));
- const targets=H.reductionTargets(rows,rows.map(()=>12),p.need,p.scale);ck(targets&&targets.every(x=>x.next>=x.min&&x.next<=20));ck(targets.reduce((n,x)=>n+x.old-x.next,0)>=p.need-.01);ck(!H.reductionTargets(rows,rows.map(()=>19),p.need,p.scale));
- const text=['29/09','Nhà máy','15000'];ck(H.safeRow(text,10,40,false,false,false,0,20));ck(H.safeRow(text,2,40,false,false,false,0,20));ck(H.safeRow(text,36,40,false,false,false,0,20));ck(!H.safeRow(text,10,40,true,false,false,0,20));ck(!H.safeRow(text,10,40,false,true,false,0,20));ck(!H.safeRow(['Tổng cộng','1','2'],10,40,false,false,true,0,20));ck(H.safeRow(['abc\nxyz','1','2'],10,40,false,false,false,0,20));ck(!H.safeRow(text,10,40,false,false,false,90,20));
- let fit=12,heights=new Map(rows.map(x=>[x.index,x.old]));const range=i=>({rowHidden:false,load(){},format:{load(){},get rowHeight(){return heights.get(i)},set rowHeight(v){heights.set(i,v)},autofitRows(){heights.set(i,fit)}}});const ws={getRange:a=>range(Number(a.slice(1))-1),getRangeByIndexes:i=>range(i)};const c={sync:async()=>{}};
- const scan={rows,left:0,width:5};const result=await H.compactRows(c,ws,a,a,scan);ck(result.rows.length>0&&[...heights.values()].every(v=>v>=14.25&&v<=20));ck(result.rows.reduce((n,x)=>n+x.before-x.after,0)>=p.need);
- heights=new Map(rows.map(x=>[x.index,x.old]));fit=19;const fail=await H.compactRows(c,ws,a,a,scan);ck(fail.rows.length===0&&[...heights.values()].every(v=>v===20));
- return n;
-}
-testReduction(H).then(n=>assert.equal(n,20)).catch(e=>{console.error(e);process.exitCode=1});
-
-{const a={"width":700,"height":530,"paperSize":"A4","orientation":"Landscape","margins":[30,30,30,30],"zoom":{"horizontalFitToPages":1,"verticalFitToPages":0}},scan={"rows":[{"index":0,"old":15,"eligible":false,"hidden":false},{"index":1,"old":15,"eligible":false,"hidden":false},{"index":2,"old":15,"eligible":false,"hidden":false},{"index":3,"old":15,"eligible":false,"hidden":false},{"index":4,"old":15,"eligible":false,"hidden":false},{"index":5,"old":15,"eligible":true,"hidden":false},{"index":6,"old":15,"eligible":true,"hidden":false},{"index":7,"old":15,"eligible":true,"hidden":false},{"index":8,"old":15,"eligible":true,"hidden":false},{"index":9,"old":15,"eligible":true,"hidden":false},{"index":10,"old":15,"eligible":true,"hidden":false},{"index":11,"old":15,"eligible":true,"hidden":false},{"index":12,"old":15,"eligible":true,"hidden":false},{"index":13,"old":15,"eligible":true,"hidden":false},{"index":14,"old":15,"eligible":true,"hidden":false},{"index":15,"old":15,"eligible":true,"hidden":false},{"index":16,"old":15,"eligible":true,"hidden":false},{"index":17,"old":15,"eligible":true,"hidden":false},{"index":18,"old":15,"eligible":true,"hidden":false},{"index":19,"old":15,"eligible":true,"hidden":false},{"index":20,"old":15,"eligible":true,"hidden":false},{"index":21,"old":15,"eligible":true,"hidden":false},{"index":22,"old":15,"eligible":true,"hidden":false},{"index":23,"old":15,"eligible":true,"hidden":false},{"index":24,"old":15,"eligible":true,"hidden":false},{"index":25,"old":15,"eligible":true,"hidden":false},{"index":26,"old":15,"eligible":true,"hidden":false},{"index":27,"old":15,"eligible":true,"hidden":false},{"index":28,"old":15,"eligible":true,"hidden":false},{"index":29,"old":15,"eligible":true,"hidden":false},{"index":30,"old":15,"eligible":false,"hidden":false},{"index":31,"old":15,"eligible":false,"hidden":false},{"index":32,"old":15,"eligible":false,"hidden":false},{"index":33,"old":15,"eligible":false,"hidden":false},{"index":34,"old":15,"eligible":false,"hidden":false}]};assert.ok(!H.pageReduction(a,a,scan));assert.ok(H.reductionCheck(a,a,scan).reason.includes('1 trang'));assert.ok(H.pageReduction(a,a,scan,2).manual);assert.ok(!H.pageReduction(a,a,scan,15));assert.ok(!H.pageReduction(a,a,scan,-1));assert.equal(H.reductionCheck(a,a,{reason:'Có hình ảnh'}).reason,'Có hình ảnh');assert.ok(H.pageReduction(a,a,scan,2).need>30);}
-
-
-async function testReduction224(H){
- let n=0;const ck=v=>{if(!v)throw Error('224 check '+n);n++;};
- const a={width:700,height:630,columns:15,paperSize:'A4',orientation:'Landscape',margins:[30,30,30,30],zoom:{scale:100}};
- const rows=Array.from({length:25},(_,i)=>({index:i,old:24,eligible:true}));
- const targets=H.reductionTargets(rows,rows.map(()=>12),128,100);ck(targets&&targets.some(r=>r.next<r.old*.85));ck(targets.every(r=>r.next>=r.min));const total=targets.reduce((s,r)=>s+r.old-r.next,0);ck(total>=128&&total<129);ck(!H.reductionTargets(rows,rows.map(()=>23),128,100));
- const bordered={bold:false,borders:['Dot','None','Continuous','Continuous']},unbordered={bold:false,borders:['None','None','None','None']};ck(!H.borderRow([bordered,bordered]));ck(!!H.borderRow([unbordered,unbordered]));ck(!!H.borderRow([bordered,{...bordered,bold:true}]));ck(!!H.borderRow([bordered,{...bordered,bold:null}]));
- const N=35,C=5,txt=Array.from({length:N},()=>['29/09','Masan','1000','','helper']),forms=txt.map(row=>row.slice());for(const row of forms)row[4]='=A1';txt[32]=['Tổng','1000','2000','','helper'];
- const selected={rowIndex:0,columnIndex:0,rowCount:N,columnCount:4,load(){}};
- const used={rowIndex:0,columnIndex:0,rowCount:N,columnCount:C,load(){}};
- const full={text:txt,formulas:forms,load(){},getMergedAreasOrNullObject(){return {isNullObject:true,load(){}}},getColumn(j){return {columnHidden:j===3,load(){}}},getRow(i){return {load(){},rowHidden:i===11,format:{rowHeight:24,textOrientation:null,load(){}}}},getCell(i,j){return {format:{textOrientation:i===12&&j===1?90:0,load(){},font:{bold:i===6||i===32,load(){}},borders:{getItem(k){return {style:i<7||i>=33?'None':'Dot',load(){}}}}}}}};
- const col={items:[],load(){}},p={getPrintTitleRowsOrNullObject(){return {isNullObject:true,load(){}}},getPrintTitleColumnsOrNullObject(){return {isNullObject:true,load(){}}},printHeadings:false,load(){}};
- const ws={shapes:col,horizontalPageBreaks:col,verticalPageBreaks:col,pageLayout:p,getUsedRangeOrNullObject(){return used},getRangeByIndexes(){return full}};
- const c={sync:async()=>{}};
- const result=await H.scanReduction(c,ws,selected,{rows:N,columns:4});ck(Array.isArray(result.rows));ck(result.rows[10].eligible);ck(!result.rows[12].eligible);ck(!result.rows[11].eligible);ck(!result.rows[6].eligible);ck(!result.rows[32].eligible);ck(!result.rows[34].eligible);ck(result.rows[31].eligible);ck(result.rows.filter(x=>x.eligible).length===23);ck(H.reductionStats(result).includes('23 / 35'));ck(result.width===5);
- const rec=H.recommend({...a,width:800,height:660,margins:[1.14,.48,.66,.51].map(x=>x*72/2.54)},'balanced','auto');ck(rec.best.id==='current');
- return n;
-}
-testReduction224(H).then(n=>assert.equal(n,20)).catch(e=>{console.error(e);process.exitCode=1});
+const currentMarginPlan=H.recommend({width:800,height:660,columns:15,paperSize:'A4',orientation:'Landscape',margins:[1.14,.48,.66,.51].map(x=>x*72/2.54),zoom:{scale:100}},'balanced','auto');
+assert.equal(currentMarginPlan.best.id,'current');

@@ -1,4 +1,4 @@
-# Office Utility Add-in 2.2.4
+# Office Utility Add-in 2.2.5
 
 Hai tiện ích: kiểm tra hành trình GPS (Excel) và tối ưu trang in cơ bản (Excel, Word).
 
@@ -29,11 +29,3 @@ Fix Print Layout: nhập Từ ô/Đến ô riêng, tự ghép địa chỉ và h
 Smart Fit độc lập (ExcelApi 1.13): AutoFit sau xác nhận, khoảng đệm theo Scale, giữ ô gộp/hàng cột ẩn và định dạng, đo toàn vùng sử dụng trên trục đã chọn, khôi phục kích thước trong phiên. Không tự đổi thiết lập in hoặc Wrap Text. Giới hạn 2.000 hàng, 150 cột, 200.000 ô; Ctrl+P để xác nhận.
 
 Word Fix Print Layout (WordApiDesktop 1.3, WordApi 1.3): phân tích theo section, chọn khổ A4 hoặc giữ, hướng tự động dựa trên chiều rộng bảng, chọn lề, cảnh báo bảng vượt vùng soạn thảo, khoảng cách đoạn lớn, section chẵn/lẻ; chọn lặp dòng đầu từng bảng. Xác nhận từng nhóm và khôi phục thiết lập trong phiên. Không tự đổi chiều rộng bảng, khoảng cách đoạn, ngắt trang hay số trang; section phức tạp được giữ nguyên. Print Health Score tạm hoãn.
-
-Excel Fix Print Layout: tùy chọn thu gọn hàng để dồn 2 trang về 1 khi phần tràn ước tính không quá 20%; giữ Scale, không đổi font, đo AutoFit sau xác nhận, giảm tối đa 15% và thêm đệm. Bảo vệ 5 hàng đầu/cuối, hàng ẩn/gộp, tiêu đề/tổng/ký tên theo nhận diện, dữ liệu ngoài vùng; bỏ qua sheet có hình, ngắt trang thủ công hoặc tiêu đề lặp. Không đủ điều kiện thì giữ nguyên chiều cao; khôi phục trong phiên. Ctrl+P để xác nhận thực tế.
-
-Dồn trang Excel: luôn nêu lý do nếu không đủ điều kiện; hỗ trợ số hàng cuối thực tế trên trang 2 theo Ctrl+P khi giữ nguyên thiết lập in. Vẫn giữ AutoFit, giới hạn 15%, bảo vệ hàng và rollback nếu không đủ.
-
-Dồn trang: kiểm tra từng ô có nội dung/công thức nếu hướng chữ toàn hàng không đồng nhất; không loại dữ liệu chỉ vì chữ đậm; thống kê lý do bỏ qua hàng. Tự động giữ lề hiện tại nếu không giảm Scale, không tăng trang và tăng chiều cao hữu dụng. Giữ giới hạn 15%, AutoFit và khôi phục.
-
-Dồn trang 2.2.4: bảo vệ hàng không có đường viền bảng, hàng có chữ đậm trong vùng in, hàng ẩn/gộp/chữ xoay; bỏ giới hạn cứng 15% và bảo vệ 5 hàng đầu/cuối. AutoFit đo toàn vùng sử dụng ngang, kể cả dữ liệu/công thức ngoài vùng in; phân bổ mức giảm vừa đủ theo khoảng trống thực tế, có đệm và khôi phục nếu không đạt. Các giới hạn vùng và kiểm tra Ctrl+P vẫn giữ.
