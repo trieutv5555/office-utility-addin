@@ -23,7 +23,7 @@ function testNavigation(source){
  const elements=Object.fromEntries(ids.map(id=>[id,{hidden:true}]));
  let scrolls=0,statuses=0;
  const document={getElementById:id=>elements[id]},window={scrollTo(x,y){if(x!==0||y!==0)throw Error('bad scroll');scrolls++;}};
- const navSource=source.slice(source.indexOf('function nav(view)'),source.indexOf('const ACTIONS='));
+ const navSource=source.slice(source.indexOf('function nav('),source.indexOf('const ACTIONS='));
  const harness=new Function('document','window','status', 'let HOST=null,busy=false;const setStatus=status;'+navSource+';return {nav,host:v=>HOST=v,busy:v=>busy=v};')(document,window,()=>statuses++);
  const visible=()=>ids.filter(id=>!elements[id].hidden).join(',');
  let checks=0;const check=v=>{if(!v)throw Error('navigation check '+checks);checks++;};

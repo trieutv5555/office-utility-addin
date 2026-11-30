@@ -23,9 +23,9 @@ function officeConfirm(message) {
 let HOST=null,busy=false;const $=s=>document.querySelector(s);
 function setStatus(msg,error=false){$('#status').textContent=msg||'';$('#status').classList.toggle('error',error);}
 const val=id=>document.getElementById(id).value,checked=id=>document.getElementById(id).checked,supports=(set,v)=>Office.context.requirements.isSetSupported(set,v);
-function nav(view){
+function nav(view,allowWhileBusy=false){
  const views={home:['Excel','Word'],gps:['Excel'],smart:['Excel'],print:['Excel'],wordprint:['Word'],setup:['Excel','Word'],autofit:['Word']};
- if(busy||!HOST||!Object.prototype.hasOwnProperty.call(views,view)||!views[view].includes(HOST))return;
+ if((busy&&!allowWhileBusy)||!HOST||!Object.prototype.hasOwnProperty.call(views,view)||!views[view].includes(HOST))return;
  for(const key of Object.keys(views))document.getElementById(key==='home'?'home':key+'-view').hidden=key!==view;
  setStatus('');window.scrollTo(0,0);
 }
@@ -68,6 +68,25 @@ function renderPlan(){
  for(const x of p.changes){const label=document.createElement('label'),cb=document.createElement('input'),span=document.createElement('span');label.className='check';cb.type='checkbox';cb.value=x.id;cb.checked=true;if(analysis.manual&&x.id==='area'){cb.dataset.requiredArea='true';}span.textContent=x.label+': '+showValue(x.id,x.old)+' → '+showValue(x.id,x.next);cb.addEventListener('change',refreshEstimate);label.append(cb,span);root.append(label);}
  if(!p.changes.length){const msg=document.createElement('p');msg.textContent='Không cần thay đổi thiết lập hiện tại theo các tiêu chí ước tính.';root.append(msg);}$('#print-proposal').hidden=false;refreshEstimate();
 }
+ACTIONS['print-quick']=async()=>{
+ nav('print',true);
+ requirePrint();
+ analysis=null;
+ $('#print-proposal').hidden=true;
+ return Excel.run(async c=>{
+   const preview=await PrintHelper.analyze(c);
+   const ids=preview.p.changes.map(change=>change.id);
+   if(!ids.length)return 'Thiết lập in đã phù hợp theo ước tính. Xem Ctrl+P.';
+   const current=PrintHelper.estimate(preview.baseline,preview.baseline);
+   const proposed=PrintHelper.estimate(preview.a,PrintHelper.target(preview.a,preview.p,ids));
+   if(!current||!proposed||proposed.scale<65||proposed.scale<current.scale-3){
+     analysis=preview;
+     renderPlan();
+     return 'Cần xem lại tỷ lệ in. Hãy kiểm tra đề xuất trong phần Tùy chỉnh.';
+   }
+   return PrintHelper.apply(c,preview,ids);
+ });
+};
 ACTIONS['print-analyze']=async()=>{requirePrint();analysis=null;$('#print-proposal').hidden=true;analysis=await Excel.run(c=>PrintHelper.analyze(c));renderPlan();return 'Đã phân tích; chưa thay đổi tài liệu.';};
 ACTIONS['print-reanalyze-area']=async()=>{requirePrint();if(!analysis)throw Error('Hãy phân tích trước.');const previous=analysis.baseline||analysis.a;const manual=val('print-area-mode')==='manual'?manualAddress():null;const areaMode=val('print-area-mode');const next=await Excel.run(c=>PrintHelper.analyze(c,manual,analysis.mode,analysis.profile,areaMode));if(next.a.id!==previous.id||next.a.name!==previous.name)throw Error('Sheet đã thay đổi. Bấm Fix Print Layout lại.');analysis=next;renderPlan();return 'Đã phân tích lại vùng in; chưa thay đổi tài liệu.';};
 function changeGoal(reset){

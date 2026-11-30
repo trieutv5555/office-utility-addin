@@ -1,4 +1,4 @@
-# Office Utility Add-in 2.2.5
+# Office Utility Add-in 2.2.6
 
 Hai tiện ích: kiểm tra hành trình GPS (Excel) và tối ưu trang in cơ bản (Excel, Word).
 
@@ -6,7 +6,7 @@ GPS giữ thuật toán và cấu hình cục bộ. In: khổ A4/A3/Letter/Legal
 
 Cài qua INSTALL_ADDIN.bat; kiểm thử `node tests/regression.js` (mô phỏng, chưa chạy Office thực tế).
 
-Fix Print Layout: phân tích A4 ngang/dọc, xác nhận từng nhóm thay đổi, khôi phục trong phiên. Không chỉnh ô, không tự chọn A3; tỷ lệ chỉ ước tính.
+Fix Print Layout Excel: Tối ưu nhanh áp dụng phương án A4 cân đối trong một lần bấm nếu tỷ lệ ước tính từ 65% và không làm giảm tỷ lệ hiện tại quá 3 điểm phần trăm. Tùy chỉnh cho phép xem và chọn từng thay đổi. Có thể khôi phục trong phiên. Không chỉnh ô, không tự chọn A3; tỷ lệ chỉ ước tính.
 
 Nếu Office không trả về tỷ lệ in hợp lệ, giữ nguyên tỷ lệ và vẫn phân tích các thiết lập khác.
 
