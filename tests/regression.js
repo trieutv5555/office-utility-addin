@@ -91,3 +91,17 @@ assert.ok(balancedWidths.every(x=>x.width>=102));
 const wrapped=[{index:0,old:70,keepWrappedWidth:true,protect:true}];
 assert.equal(SF.balanceWidths(wrapped,nativeWidths,85,true,Infinity)[0].width,70);
 assert.ok(SF.balanceWidths([{...wrapped[0],keepWrappedWidth:false}],nativeWidths,85,true,Infinity)[0].width>100);
+
+const widthScale=(width,paper)=>Math.min(100,Math.floor(100*paper/width+1e-9));
+const budgetColumns=[{index:0,old:80},{index:1,old:150}];
+const budgetFits=new Map([[0,65],[1,100]]);
+const bestWidths=SF.balanceWidths(budgetColumns,budgetFits,70,true,200,55);
+const totalWidth=bestWidths.reduce((sum,x)=>sum+x.width,55);
+assert.equal(widthScale(totalWidth,200),88);
+assert.ok(totalWidth>225); // Use spare space at the same integer scale.
+assert.ok(bestWidths[0].width>=67&&bestWidths[1].width>=103);
+
+const outlierWidths=SF.balanceWidths([{index:0,old:60},{index:1,old:180}],new Map([[0,300],[1,75]]),60,true,200);
+assert.equal(outlierWidths[0].width,60);
+assert.ok(outlierWidths[1].width>=78&&outlierWidths[1].width<180);
+assert.equal(widthScale(outlierWidths.reduce((sum,x)=>sum+x.width,0),200),100);

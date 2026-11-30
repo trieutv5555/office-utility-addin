@@ -30,21 +30,33 @@ function printScales(rawZoom,page,geometry){
  return {configured,fit:PrintHelper.estimate(geometry,{...page,zoom})?.scale??null};
 }
 function parseZoom(value){try{return JSON.parse(value);}catch(_){return null;}}
-function balanceWidths(columns,measures,scale,safe,available){
+function balanceWidths(columns,measures,scale,safe,available,fixedWidth=0){
  const widths=columns.map(column=>{
    const fit=measures.get(column.index);
    const max=candidateWidth(column.old,fit,scale,safe,column.protect);
    if(!safe)return {index:column.index,min:max,max};
    // Keep an existing compact wrapped column when all affected rows can be fitted.
    if(column.keepWrappedWidth&&max>column.old)return {index:column.index,min:column.old,max:column.old};
-   const floor=Math.min(max,Math.max(fit+2,column.protect?column.old:0));
+   const floor=Math.min(max,Math.ceil(Math.max(fit+Math.max(2,fit*.03),column.protect?column.old:0)*2)/2);
    return {index:column.index,min:floor,max};
  });
- const floor=widths.reduce((sum,x)=>sum+x.min,0);
+ // Expanding for an outlier must not worsen the whole table's horizontal fit.
+ const oldWidth=columns.reduce((sum,x)=>sum+x.old,0)+fixedWidth;
+ if(safe&&widths.reduce((sum,x)=>sum+x.min,0)+fixedWidth>Math.max(available,oldWidth)){
+   for(const [i,width] of widths.entries()){
+     if(width.min>columns[i].old){
+       width.min=width.max=columns[i].old;
+     }
+   }
+ }
+ const minimum=widths.reduce((sum,x)=>sum+x.min,0);
  const extra=widths.reduce((sum,x)=>sum+x.max-x.min,0);
- const fraction=extra>0?Math.min(1,Math.max(0,(available-floor)/extra)):0;
- return widths.map(x=>({index:x.index,width:x.min+Math.floor((x.max-x.min)*fraction*2)/2}));
+ const best=minimum+fixedWidth>0?Math.min(100,Math.floor(100*available/(minimum+fixedWidth)+1e-9)):100;
+ const budget=best>0?available*100/best-fixedWidth:minimum;
+ const fraction=extra>0?Math.min(1,Math.max(0,(budget-minimum)/extra)):0;
+ return widths.map(x=>({index:x.index,width:x.min+Math.floor((x.max-x.min)*fraction*2+1e-9)/2}));
 }
+
 async function scan(c,opts){
  const ws=c.workbook.worksheets.getActiveWorksheet();ws.load('id,name');
  const used=ws.getUsedRangeOrNullObject();used.load('address,rowIndex,columnIndex,rowCount,columnCount');
@@ -132,11 +144,11 @@ async function apply(c,preview){
    const printed=s.colTargets.filter(inPrint);
    const fixedWidth=s.snap.geometry.width-printed.reduce((sum,x)=>sum+x.old,0);
    const scale=s.snap.scale??75;
-   // Use the paper's printable width, preserving the existing size budget if it is already wider.
-   const areaWidth=PrintHelper.printableSize(s.snap.page)?.width??s.snap.geometry.width;
-   const budget=Math.max(areaWidth,s.snap.geometry.width)-fixedWidth;
+   const paper=PrintHelper.printableSize(s.snap.page);
+   const horizontalPages=s.snap.page.zoom?.horizontalFitToPages||1;
+   const areaWidth=paper?paper.width*horizontalPages:Infinity;
    const widths=[
-     ...balanceWidths(printed,fitMap,scale,opts.safe,budget),
+     ...balanceWidths(printed,fitMap,scale,opts.safe,areaWidth,fixedWidth),
      ...balanceWidths(s.colTargets.filter(x=>!inPrint(x)),fitMap,scale,opts.safe,Infinity)
    ];
    for(const x of widths)colsBy.get(x.index).format.columnWidth=x.width;
@@ -156,7 +168,7 @@ async function apply(c,preview){
  undo={id:s.snap.id,used:s.snap.used,before:prior,after,opts};
  const changes=kind=>after[kind].filter((x,i)=>!x.hidden&&!near(x.old,prior[kind][i].old)).map(x=>({label:kind==='cols'?label(x.index):String(x.index+1),before:prior[kind].find(y=>y.index===x.index).old,after:x.old}));
  const scales=printScales({scale:s.snap.configuredScale},s.snap.page,{width:s.metric.width,height:s.metric.height});
- return {columns:changes('cols'),rows:changes('rows'),configuredScale:scales.configured,fitScale:scales.fit};
+ return {columns:changes('cols'),rows:changes('rows'),configuredScale:scales.configured,fitBefore:s.snap.scale,fitScale:scales.fit};
 }
 async function restore(c,confirm){
  if(!undo)throw Error('Chưa có lần Smart Fit để khôi phục trong phiên.');
