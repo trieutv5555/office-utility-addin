@@ -145,150 +145,7 @@ async function mergeWarnings(c,range){
  }catch(_){return null;}
 }
 
-function reductionTargets(rows,measured,need,scale){
-
- const step=.75;
- const candidates=rows.map((r,i)=>{
-   const fit=measured[i];
-   if(!Number.isFinite(fit)||fit<=0)throw Error('Không đo được AutoFit hàng '+(r.index+1)+'.');
-   const min=Math.min(r.old,Math.ceil((fit+Math.max(1.5,fit*.05))/step)*step);
-   return {...r,min,room:Math.max(0,r.old-min)};
- });
- const room=candidates.reduce((n,r)=>n+r.room,0);
- if(room+1e-6<need)return null;
- // Distribute only the required reduction across rows in proportion to their measured slack.
- const result=candidates.map(r=>({...r,next:Math.min(r.old,Math.max(r.min,Math.ceil((r.old-r.room*need/room)/step-1e-9)*step))}));
- let remaining=need-result.reduce((n,r)=>n+r.old-r.next,0);
- for(const r of result.sort((a,b)=>(b.next-b.min)-(a.next-a.min))){
-   if(remaining<=1e-6)break;
-   const reduce=Math.min(r.next-r.min,step);
-   r.next-=reduce;remaining-=reduce;
- }
- return remaining>1e-6?null:result.sort((a,b)=>a.index-b.index);
-}
-function rowReason(text,i,total,hidden,merged,bold,orientation,old){
- if(hidden!==false)return 'Hàng ẩn';
- if(merged)return 'Có ô gộp';
- if(!Number.isFinite(old)||old<=0)return 'Chiều cao chưa xác định';
- const cells=text.filter(x=>String(x).trim()!=='');
- if(cells.length<2)return 'Ít hơn 2 ô có nội dung';
- if(!cells.some(v=>/^[-+]?\d/.test(String(v).trim())))return 'Hàng nhãn hoặc ký tên';
- if(cells.some(v=>/^(tổng(?: cộng)?|cộng|người lập|kế toán|kiểm soát|lái xe|(?:tổng )?giám đốc|ký tên)(?:$|[\s:])/iu.test(String(v).trim())))return 'Tiêu đề hoặc ký tên';
- if(bold===true)return 'Có chữ đậm trong bảng';
- if(orientation!==0)return 'Chữ xoay hoặc chưa xác định';
- return '';
-}
-function safeRow(...args){return rowReason(...args)==='';}
-function borderRow(cells){
- // Printed nonempty cells only. Blank formatting and gridlines do not count.
- if(cells.length<2)return 'Ít hơn 2 ô có nội dung';
- if(cells.some(x=>x.bold!==false))return 'Có chữ đậm hoặc chưa xác định chữ đậm';
- const bordered=cells.filter(x=>x.borders.slice(2).some(s=>typeof s==='string'&&s!=='None'&&s!=='')).length;
- if(bordered<2||bordered<Math.ceil(cells.length/2))return 'Không đủ đường viền bảng';
- return '';
-}
-async function scanReduction(c,ws,selected,chosen){
- // If any required layout metadata is unavailable, keep normal Fix Print Layout working.
- try{
-   if(chosen.rows<12||chosen.rows>300||chosen.columns>100)return {reason:'Vùng in ngoài giới hạn 12–300 hàng, tối đa 100 cột.'};
-   if(!ws.shapes||!ws.horizontalPageBreaks||!ws.verticalPageBreaks)return {reason:'Excel chưa hỗ trợ đọc hình ảnh hoặc ngắt trang.'};
-   const used=ws.getUsedRangeOrNullObject();used.load('rowIndex,columnIndex,rowCount,columnCount,address');
-   selected.load('rowIndex,columnIndex,rowCount,columnCount');
-   const title=ws.pageLayout.getPrintTitleRowsOrNullObject(),titleCols=ws.pageLayout.getPrintTitleColumnsOrNullObject();
-   title.load('rowIndex,rowCount');titleCols.load('address');
-   ws.horizontalPageBreaks.load('items');ws.verticalPageBreaks.load('items');ws.shapes.load('items');
-   ws.pageLayout.load('printHeadings');
-   await c.sync();
-   if(used.isNullObject)return {reason:'Sheet không có vùng sử dụng.'};
-   if(!titleCols.isNullObject)return {reason:'Có tiêu đề hàng/cột lặp khi in.'};
-   if(ws.horizontalPageBreaks.items.length||ws.verticalPageBreaks.items.length)return {reason:'Có ngắt trang thủ công.'};
-   if(ws.shapes.items.length)return {reason:'Sheet có '+ws.shapes.items.length+' hình hoặc đối tượng; giữ chiều cao để bảo vệ bố cục.'};
-   if(ws.pageLayout.printHeadings)return {reason:'Đang in tiêu đề số hàng/chữ cột.'};
-   const left=Math.min(used.columnIndex,selected.columnIndex),right=Math.max(used.columnIndex+used.columnCount,selected.columnIndex+selected.columnCount);
-   if(right-left>150||chosen.rows*(right-left)>45000)return {reason:'Vùng dữ liệu toàn hàng quá lớn; không thể đo an toàn.'};
-   const full=ws.getRangeByIndexes(selected.rowIndex,left,chosen.rows,right-left);full.load('text,formulas');
-   if(typeof full.getMergedAreasOrNullObject!=='function')return {reason:'Excel chưa hỗ trợ kiểm tra ô gộp.'};
-   const merged=full.getMergedAreasOrNullObject();merged.load('areaCount');
-   const rr=[];
-   for(let i=0;i<chosen.rows;i++){const x=full.getRow(i);x.load('rowHidden');x.format.load('rowHeight,textOrientation');rr.push(x);}
-   await c.sync();
-   let merges=[];
-   if(!merged.isNullObject){const ar=merged.areas;ar.load('items/rowIndex,items/rowCount');await c.sync();merges=ar.items.map(x=>[x.rowIndex,x.rowCount]);}
-   // Read actual visible print cells for border/bold classification; include all used columns for AutoFit.
-   const cols=[];for(let j=0;j<right-left;j++){const x=full.getColumn(j);x.load('columnHidden');cols.push(x);}await c.sync();
-   if(cols.some(x=>typeof x.columnHidden!=='boolean'))return {reason:'Không xác định được cột ẩn.'};
-   const jobs=[],pre=[];
-   for(let i=0;i<rr.length;i++){
-     const x=rr[i],index=selected.rowIndex+i,txt=full.text[i],forms=full.formulas[i],old=x.format.rowHeight;
-     const inside=j=>left+j>=selected.columnIndex&&left+j<selected.columnIndex+selected.columnCount;
-     const occupied=txt.map((v,j)=>j).filter(j=>!cols[j].columnHidden&&String(txt[j]).trim()!=='');
-     const printed=occupied.filter(inside),printText=printed.map(j=>txt[j]);
-     const reason=(!title.isNullObject&&index>=title.rowIndex&&index<title.rowIndex+title.rowCount)?'Hàng tiêu đề lặp':rowReason(printText,i,chosen.rows,x.rowHidden,merges.some(m=>index>=m[0]&&index<m[0]+m[1]),false,0,old);
-     const entry={index,old,hidden:x.rowHidden,reason,text:txt,formulas:forms,printed:[],visible:[],orientation:x.format.textOrientation};pre.push(entry);
-     if(reason)continue;
-     for(const j of occupied){
-       if(jobs.length>=6000)return {reason:'Quá nhiều ô cần kiểm tra đường viền; giới hạn 6.000 ô.'};
-       const cell=full.getCell(i,j),isPrint=inside(j),job={cell,isPrint,borders:isPrint?['EdgeTop','EdgeBottom','EdgeLeft','EdgeRight'].map(k=>cell.format.borders.getItem(k)):[]};
-       jobs.push(job);entry.visible.push(job);if(isPrint)entry.printed.push(job);
-     }
-   }
-   for(let i=0;i<jobs.length;i+=150){
-     for(const job of jobs.slice(i,i+150)){job.cell.format.load('textOrientation');if(job.isPrint){job.cell.format.font.load('bold');for(const border of job.borders)border.load('style');}}
-     await c.sync();
-   }
-   const rows=pre.map(entry=>{
-     const {printed,visible,...rest}=entry;
-     let reason=rest.reason;
-     if(!reason){
-       if(visible.some(j=>j.cell.format.textOrientation!==0))reason='Chữ xoay hoặc chưa xác định';
-       else reason=borderRow(printed.map(j=>({bold:j.cell.format.font.bold,borders:j.borders.map(b=>b.style)})));
-     }
-     return {...rest,reason,eligible:!reason,styles:printed.map(j=>({bold:j.cell.format.font.bold,borders:j.borders.map(b=>b.style)})),orientations:visible.map(j=>j.cell.format.textOrientation)};
-   });
-   if(rows.some(x=>typeof x.hidden!=='boolean'||(!x.hidden&&(!Number.isFinite(x.old)||x.old<=0))))return {reason:'Không đọc được chiều cao/trạng thái ẩn của hàng.'};
-   return {left,width:right-left,rows};
- }catch(e){return {reason:'Không đọc được thông tin hàng: '+(e.code||e.message||'lỗi API')};}
-}
-const nearRow=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<.8;
-async function rowHeights(c,ws,rows){
- const refs=rows.map(x=>ws.getRange('A'+(x.index+1)));for(const x of refs){x.load('rowHidden');x.format.load('rowHeight');}await c.sync();
- return refs.map((x,i)=>({index:rows[i].index,old:x.format.rowHeight,hidden:x.rowHidden}));
-}
-function sameRows(a,b){return a.length===b.length&&a.every((x,i)=>x.index===b[i].index&&b[i].hidden===false&&nearRow(x.old,b[i].old));}
-async function writeRows(c,ws,rows){for(const x of rows)ws.getRange('A'+(x.index+1)).format.rowHeight=x.old;await c.sync();}
-async function compactRows(c,ws,p,scan){
-
- const prior=scan.rows.filter(x=>x.eligible).map(x=>({index:x.index,old:x.old}));
- if(!sameRows(prior,await rowHeights(c,ws,prior)))throw Error('Chiều cao hàng đã thay đổi.');
- const refs=prior.map(x=>ws.getRangeByIndexes(x.index,scan.left,1,scan.width));
- async function rollback(){await writeRows(c,ws,prior);if(!sameRows(prior,await rowHeights(c,ws,prior)))throw Error('Không xác minh được khôi phục chiều cao.');}
- try{
-   for(const x of refs)x.format.autofitRows();
-   await c.sync();
-   const measured=(await rowHeights(c,ws,prior)).map(x=>x.old);
-   const targets=reductionTargets(prior,measured,p.need,p.scale);
-   if(!targets){await rollback();return {rows:[],note:' Không đủ khoảng trống an toàn; đã giữ chiều cao cũ.'};}
-   await writeRows(c,ws,targets.map(x=>({index:x.index,old:x.next})));
-   const actual=await rowHeights(c,ws,prior);
-   if(actual.some((x,i)=>x.hidden||!nearRow(x.old,targets[i].next)||x.old<targets[i].min-.1||x.old>prior[i].old+.1)){await rollback();return {rows:[],note:' Excel làm tròn chiều cao ngoài giới hạn; đã giữ chiều cao cũ.'};}
-   const saved=actual.map((x,i)=>({index:x.index,before:prior[i].old,after:x.old})).filter(x=>Math.abs(x.before-x.after)>.01);
-   const shrink=saved.reduce((n,x)=>n+x.before-x.after,0);
-   if(shrink+0.01<p.need||shrink>p.need+Math.max(2,prior.length*.75)){await rollback();return {rows:[],note:' Chiều cao sau khi đo lại không đạt mức thu gọn vừa đủ; đã giữ chiều cao cũ.'};}
-   return {rows:saved,note:' Đã thu gọn '+saved.length+' hàng, giảm '+shrink.toFixed(1)+' pt tổng cộng.'};
- }catch(e){try{await rollback();}catch(_){throw Error('Chưa xác minh được khôi phục hàng. Kiểm tra bảng trước khi lưu. '+e.message);}throw Error('Thu gọn hàng lỗi; đã khôi phục chiều cao. '+e.message);}
-}
-
-
-function compactionPlan(a){
- const e=estimate(a,a);
- if(!e||e.wide!==1||e.tall!==2||a.zoom.verticalFitToPages>0)return null;
- const size=dims[a.paperSize],land=a.orientation==='Landscape';
- const width=size[land?1:0]*cm-a.margins[2]-a.margins[3];
- const scale=a.zoom.scale?a.zoom.scale/100:Math.min(1,width*a.zoom.horizontalFitToPages/a.width);
- const capacity=(size[land?0:1]*cm-a.margins[0]-a.margins[1])/scale;
- const overflow=a.height+(a.firstExtra||0)-capacity;
- return overflow>0&&overflow<=capacity*.20?{need:overflow+capacity*.01,scale:e.scale}:null;
-}
+// Page reduction is deliberately opt-in; geometry is an estimate, never a print-preview result.
 async function analyze(c,manual=null,mode='balanced',profile='auto',areaMode=null,direction='auto'){
  const {ws,a,range}=await read(c);
  areaMode=areaMode||(manual!==null?'manual':a.area?'keep':'auto');
@@ -319,33 +176,19 @@ async function analyze(c,manual=null,mode='balanced',profile='auto',areaMode=nul
  const proposedArea=areaMode==='keep'||(a.area&&chosen.address===a.address)?null:chosen.address;
  return {a:chosen,p:plan(chosen,proposedArea,mode,profile,direction),baseline:a,manual:requested,warnings,mode,profile,direction,areaMode,proposedArea};
 }
-async function apply(c,analysis,ids,compact=false){
+async function apply(c,analysis,ids){
  const {ws,a}=await read(c);if(!same(a,analysis.baseline||analysis.a))throw Error('Sheet hoặc bố cục đã thay đổi. Hãy phân tích lại.');
  const fresh=await analyze(c,analysis.manual??null,analysis.mode,analysis.profile,analysis.areaMode,analysis.direction);if(!same(fresh.a,analysis.a)||!same(fresh.baseline,a)||!same(fresh.warnings,analysis.warnings))throw Error('Kích thước vùng in đã thay đổi. Hãy phân tích lại.');
  const p=fresh.p,selected=p.changes.filter(x=>ids.includes(x.id)).map(x=>x.id);
  if(fresh.p.changes.some(x=>x.id==='area')&&fresh.a.address!==a.address&&!selected.includes('area'))throw Error('Cần chọn thay đổi vùng in hoặc phân tích lại với vùng hiện tại.');
- if(!selected.length&&!compact)return 'Không có thay đổi được chọn.';
+ if(!selected.length)return 'Không có thay đổi được chọn.';
  const expected=target(a,p,selected);
- const previous=undo;
- let note='';
- undo={before:a,ids:selected,after:null,rows:[]};
+ undo={before:a,ids:selected,after:null};
  try{
-   queue(ws.pageLayout,expected,selected);await c.sync();
-   const state=await read(c);undo.after=state.a;
-   const geometry={...state.a,firstExtra:fresh.a.firstExtra,titleHeight:fresh.a.titleHeight};
-   const compactPlan=compact&&state.a.id===a.id&&state.a.address===fresh.a.address&&compactionPlan(geometry);
-   if(compactPlan){
-     const scan=await scanReduction(c,ws,state.range,geometry);
-     if(scan.rows?.some(r=>r.eligible)){
-       const result=await compactRows(c,ws,compactPlan,scan);
-       undo.rows=result.rows;note=result.note;
-       if(result.rows.length)undo.after=(await read(c)).a;
-     }
-   }
+   queue(ws.pageLayout,expected,selected);await c.sync();undo.after=(await read(c)).a;
  }catch(e){throw Error('Có thể một phần thiết lập in đã thay đổi; kiểm tra Ctrl+P. '+e.message);}
  const actual=undo.after,matches=selected.filter(k=>k==='area'?actual.area!==null&&actual.address===fresh.a.address:k==='margins'?actual.margins.every((v,i)=>Math.abs(v-expected.margins[i])<0.2):same(actual[k],expected[k])).length;
- if(!selected.length&&!undo.rows.length)undo=previous;
- return (matches===selected.length?'':'Một số thiết lập chưa khớp. ')+describe({...actual,titleHeight:fresh.a.titleHeight,firstExtra:fresh.a.firstExtra})+note;
+ return (matches===selected.length?'':'Một số thiết lập chưa khớp. ')+describe({...actual,titleHeight:fresh.a.titleHeight,firstExtra:fresh.a.firstExtra});
 }
 function describe(a){
  const e=estimate(a,a);
@@ -356,14 +199,9 @@ async function restore(c,confirm){
  const s=undo,{a}=await read(c);if(!same(a,s.after))throw Error('Sheet hoặc thiết lập đã thay đổi sau tối ưu; không ghi đè.');
  if(!await confirm('Khôi phục '+s.ids.length+' nhóm thiết lập in trên '+a.name+'?'))return 'Đã huỷ.';
  const fresh=await read(c);if(!same(fresh.a,s.after))throw Error('Thiết lập đã thay đổi.');
- if(s.rows.length){
-   const expected=s.rows.map(r=>({index:r.index,old:r.after}));
-   if(!sameRows(expected,await rowHeights(c,fresh.ws,expected)))throw Error('Chiều cao hàng đã thay đổi.');
-   await writeRows(c,fresh.ws,s.rows.map(r=>({index:r.index,old:r.before})));
- }
  queue(fresh.ws.pageLayout,s.before,s.ids);await c.sync();const check=(await read(c)).a;
  if(!same(check,s.before))throw Error('Đã gửi lệnh khôi phục nhưng kết quả chưa khớp hoàn toàn. Kiểm tra Ctrl+P.');
  undo=null;return 'Đã khôi phục thiết lập in.';
 }
-return {compactionPlan,compactRows,estimate,recommend,plan,target,analyze,apply,restore,describe,zoom,normalizeAddress,joinAddress,splitAddress,cutsMerge};
+return {estimate,recommend,plan,target,analyze,apply,restore,describe,zoom,normalizeAddress,joinAddress,splitAddress,cutsMerge};
 })();
