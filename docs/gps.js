@@ -591,8 +591,8 @@ async function run(){
  const data=[];for(let n=5;n<=last;n+=5000){const r=source.getRange('B'+n+':G'+Math.min(last,n+4999));r.load('values');await ctx.sync();data.push(...r.values);}
  const plate=source.getRange('A3');plate.load('values');await ctx.sync();
  const {trips,rests,times}=calculate(data, config);
- const name='Chuyến đi 1';let out=sheets.getItemOrNullObject(name);await ctx.sync();
- if(!out.isNullObject){const title=out.getRange('A1');title.load('values');await ctx.sync();if(!String(title.values[0][0]).startsWith('TÁCH CHUYẾN ĐI'))throw Error('Sheet Chuyến đi 1 đã tồn tại nhưng không phải báo cáo GPS. Hãy đổi tên sheet đó.');if(!await officeConfirm('Cập nhật báo cáo GPS trong sheet Chuyến đi 1?'))return 'Đã huỷ.';const old=out.getUsedRangeOrNullObject(true);old.load('rowIndex,rowCount');await ctx.sync();if(!old.isNullObject)out.getRange('A1:O'+Math.max(10,old.rowIndex+old.rowCount)).clear('All');}else out=sheets.add(name);
+ const name='Tách chuyến';let out=sheets.getItemOrNullObject(name);await ctx.sync();
+ if(!out.isNullObject){const title=out.getRange('A1');title.load('values');await ctx.sync();if(!String(title.values[0][0]).startsWith('TÁCH CHUYẾN ĐI'))throw Error('Sheet Tách chuyến đã tồn tại nhưng không phải báo cáo GPS. Hãy đổi tên sheet đó.');if(!await officeConfirm('Cập nhật báo cáo GPS trong sheet Tách chuyến?'))return 'Đã huỷ.';const old=out.getUsedRangeOrNullObject(true);old.load('rowIndex,rowCount');await ctx.sync();if(!old.isNullObject)out.getRange('A1:O'+Math.max(10,old.rowIndex+old.rowCount)).clear('All');}else out=sheets.add(name);
  const total=trips.length+5,dt=total+2,dh=total+5,df=dh+1,de=df+Math.max(rests.length,1);
  const matrix=Array.from({length:de},()=>Array(15).fill(''));
  const put=(r,values)=>values.forEach((v,c)=>matrix[r-1][c]=v);
@@ -613,7 +613,7 @@ async function run(){
  for(const a of ['A4:O4','A'+dh+':H'+dh]){const f=out.getRange(a).format;f.fill.color='#DCEAF5';f.font.bold=true;}
  for(const a of ['A'+total+':O'+total,'E'+de+':F'+de])out.getRange(a).format.font.bold=true;
  formatReport(out,{total,dt,dh,df,de,tripCount:trips.length,restCount:rests.length});
- out.activate();await ctx.sync();return 'GPS: Đã ghi '+trips.length+' chuyến ≥'+config.minKm+' km và '+rests.length+' lần dừng vào Chuyến đi 1.';
+ out.activate();await ctx.sync();return 'GPS: Đã ghi '+trips.length+' chuyến ≥'+config.minKm+' km và '+rests.length+' lần dừng vào Tách chuyến.';
  });
 }
 return {run,calculate,init,save,clear,add,resetDefaults,toggleSettings,validateConfig,migrateLegacy,formatReport};
